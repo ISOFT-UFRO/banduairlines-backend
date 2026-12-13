@@ -30,8 +30,8 @@ public class SecurityConfig {
     private boolean securityEnabled;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
-                          RestAuthenticationEntryPoint authenticationEntryPoint,
-                          RestAccessDeniedHandler accessDeniedHandler) {
+            RestAuthenticationEntryPoint authenticationEntryPoint,
+            RestAccessDeniedHandler accessDeniedHandler) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
@@ -45,20 +45,20 @@ public class SecurityConfig {
         }
 
         http
-                .cors(Customizer.withDefaults())                       // usa el bean CorsConfigurationSource
-                .csrf(csrf -> csrf.disable())                          // API stateless con JWT: no hay sesión ni cookies
+                .cors(Customizer.withDefaults()) // usa el bean CorsConfigurationSource
+                .csrf(csrf -> csrf.disable()) // API stateless con JWT: no hay sesión ni cookies
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e
-                        .authenticationEntryPoint(authenticationEntryPoint)   // 401 en JSON
-                        .accessDeniedHandler(accessDeniedHandler))            // 403 en JSON
+                        .authenticationEntryPoint(authenticationEntryPoint) // 401 en JSON
+                        .accessDeniedHandler(accessDeniedHandler)) // 403 en JSON
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();      // preflight de CORS
+                    auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll(); // preflight de CORS
                     auth.requestMatchers(SecurityRoutes.PUBLICAS).permitAll();
                     auth.requestMatchers(HttpMethod.GET, SecurityRoutes.PUBLICAS_GET).permitAll();
                     auth.requestMatchers(HttpMethod.POST, SecurityRoutes.AUTH_PUBLICAS_POST).permitAll();
                     auth.requestMatchers(HttpMethod.GET, SecurityRoutes.AUTH_CODIGOS_RECUPERACION).permitAll();
                     auth.requestMatchers(HttpMethod.PUT, SecurityRoutes.AUTH_CODIGOS_RECUPERACION).permitAll();
-                    auth.requestMatchets(SecurityRoutes.SecurityRoutes.PAGOS_API).anyRequest().authenticated();
+                    auth.requestMatchers(SecurityRoutes.PAGOS_API).authenticated();
 
                     if (!securityEnabled) {
                         auth.anyRequest().permitAll();
@@ -73,10 +73,10 @@ public class SecurityConfig {
                 });
 
         // Integrar el filtro JWT solo con seguridad activa.
-        if (securityEnabled) {http.addFilterBefore(
+        if (securityEnabled) {
+            http.addFilterBefore(
                     jwtAuthenticationFilter,
-                    UsernamePasswordAuthenticationFilter.class
-            );
+                    UsernamePasswordAuthenticationFilter.class);
         }
 
         return http.build();
@@ -84,11 +84,9 @@ public class SecurityConfig {
 
     /** Disponible para CUENTA (registro/login). No contiene lógica de negocio. */
     @Bean
-    public FilterRegistrationBean<JwtAuthenticationFilter>
-    jwtFilterRegistration(JwtAuthenticationFilter filtro) {
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filtro) {
 
-        FilterRegistrationBean<JwtAuthenticationFilter> registro =
-                new FilterRegistrationBean<>(filtro);
+        FilterRegistrationBean<JwtAuthenticationFilter> registro = new FilterRegistrationBean<>(filtro);
 
         registro.setEnabled(false);
         return registro;
