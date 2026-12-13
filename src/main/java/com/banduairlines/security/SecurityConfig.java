@@ -58,7 +58,6 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, SecurityRoutes.AUTH_PUBLICAS_POST).permitAll();
                     auth.requestMatchers(HttpMethod.GET, SecurityRoutes.AUTH_CODIGOS_RECUPERACION).permitAll();
                     auth.requestMatchers(HttpMethod.PUT, SecurityRoutes.AUTH_CODIGOS_RECUPERACION).permitAll();
-                    auth.requestMatchers(SecurityRoutes.PAGOS_API).authenticated();
 
                     if (!securityEnabled) {
                         auth.anyRequest().permitAll();
@@ -68,6 +67,7 @@ public class SecurityConfig {
                         auth.requestMatchers(SecurityRoutes.SOLO_PASAJERO).hasRole("PASAJERO");
                         auth.requestMatchers(SecurityRoutes.CUENTA_ACTUAL).hasAnyRole("PASAJERO", "ADMINISTRADOR");
                         auth.requestMatchers(SecurityRoutes.SOLO_ADMIN).hasRole("ADMINISTRADOR");
+                        auth.requestMatchers(SecurityRoutes.PAGOS_API).authenticated();
                         auth.anyRequest().authenticated();
                     }
                 });
