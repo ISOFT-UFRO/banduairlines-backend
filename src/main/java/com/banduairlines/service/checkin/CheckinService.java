@@ -46,13 +46,13 @@ public class CheckinService {
         }
         for (Pasajero p : pasajerosCheckedin) {
             List<Boleto> b = boletoRepository.findByPasajeroId(p);
-            Boleto boleto = b.stream().filter((e)->e.getVueloId().equals(vuelo)).findFirst()
+            Boleto boleto = b.stream().filter((e)->e.getVueloId().getCodigoVuelo().equals(vuelo.getCodigoVuelo())).findFirst()
                     .orElseThrow(()-> new ReglaNegocioException("No existen boletos para este periodo"));
             String codigo = RANDOM.ints(12, 0, ALFABETO.length())
                     .mapToObj(ALFABETO::charAt)
                     .collect(StringBuilder::new, StringBuilder::append, StringBuilder::append)
                     .toString();
-            tarjetaEmbarqueRepository.save(new TarjetaEmbarque(0L,boleto,codigo,null,LocalDateTime.now()));
+            tarjetaEmbarqueRepository.save(new TarjetaEmbarque(null,boleto,codigo,null,LocalDateTime.now()));
         }
     }
 
