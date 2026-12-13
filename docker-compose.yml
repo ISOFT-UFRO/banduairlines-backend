@@ -22,6 +22,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update   # <--- AGREGAR (crea las tablas automáticamente)
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-bandu_airlines_db}
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
