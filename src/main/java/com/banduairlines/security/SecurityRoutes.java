@@ -11,7 +11,6 @@ public final class SecurityRoutes {
                         API + "/health",
                         "/actuator/health",
                         "/actuator/health/**",
-                        API + "/pagos/notificaciones",
                         API + "/checkin/invitado/**",
                         API + "/auth/**", // CUENTA: login y registro
                         API + "/pagos/notificaciones",
@@ -57,7 +56,7 @@ public final class SecurityRoutes {
         public static final String[] SOLO_ADMIN = {
                         API + "/admin/**"
         };
-        
+
         public static final String[] PAGOS_API = {
                         API + "/internas/**",
                         API + "/pagos/**",
