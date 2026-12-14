@@ -3,11 +3,11 @@ package com.banduairlines.service.checkin;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.banduairlines.dto.checkin.PeticionReservaQuery;
 import com.banduairlines.dto.checkin.TarjetaResponseDTO;
 import com.banduairlines.model.Aeropuerto;
 import com.banduairlines.model.Asiento;
@@ -18,6 +18,7 @@ import com.banduairlines.model.TarjetaEmbarque;
 import com.banduairlines.model.Vuelo;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
+import com.banduairlines.security.UsuarioActual;
 
 @Service
 public class TarjetasService {
@@ -28,23 +29,34 @@ public class TarjetasService {
 
     private final ReservaRepository reservaRepository;
     private final TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
+    private final UsuarioActual usuarioActual;
 
-    public TarjetasService(ReservaRepository reservaRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository) {
+    public TarjetasService(ReservaRepository reservaRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, UsuarioActual usuarioActual) {
         this.reservaRepository = reservaRepository;
         this.tarjetaEmbarqueRepository = tarjetaEmbarqueRepository;
+        this.usuarioActual = usuarioActual;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TarjetaResponseDTO> getTarjetasUsuarioRegistrado(String codigoPnr){
+        Long idUsuario = usuarioActual.exigirId();
+        return reservaRepository.findByCodigoReservaAndUsuario_Id(codigoPnr, idUsuario)
+            .map(this::getTarjetas)
+            .orElse(List.of()); //Error 404
+    }
+
+    
+    @Transactional(readOnly = true)
+    public List<TarjetaResponseDTO> getTarjetasUsuarioNoRegistrado(PeticionReservaQuery dto){
+        return reservaRepository.findByCodigoReservaAndEmailContacto(dto.codigoPnr(), dto.correoElectronico())
+            .map(this::getTarjetas)
+            .orElse(List.of()); //Error 404
     }
 
     // Pasajero por tramo.
-    @Transactional(readOnly = true)
-    public List<TarjetaResponseDTO> getTarjetas(String codigoPnr){
-
-        Optional<Reserva> reservaOpt = reservaRepository.findByCodigoReserva(codigoPnr);
-        if(reservaOpt.isEmpty()){
-            return List.of(); //Error 404
-        }
-
+    private List<TarjetaResponseDTO> getTarjetas(Reserva reserva){
         // Sortear por salida programada y por usuario
-        return tarjetaEmbarqueRepository.findByBoletoReserva(reservaOpt.get()).stream()
+        return tarjetaEmbarqueRepository.findByBoletoReserva(reserva).stream()
             .sorted(Comparator
                 .comparing((TarjetaEmbarque t) -> t.getBoleto().getPasajeroId().getId())
                 .thenComparing(t -> t.getBoleto().getVueloId().getSalidaProgramada()))
