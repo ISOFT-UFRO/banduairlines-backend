@@ -19,14 +19,20 @@ public final class SecurityRoutes {
                         API + "/reservas/*/servicios",
                         API + "/reservas/*/promocion",
                         API + "/reservas/*/pago",
-                        API + "/reservas/*/cancelacion"
+                        API + "/reservas/*/cancelacion",
+                        API + "/reservas",
+                        API + "/reservas/*/pasajeros",
+                        API + "/reservas/*/contacto",
+                        API + "/reservas/*/asientos"
         };
 
         public static final String[] PUBLICAS_GET = {
                         API + "/busqueda/**",
                         "/v3/api-docs/**",
                         "/swagger-ui/**",
-                        "/swagger-ui.html"
+                        "/swagger-ui.html",
+                        API + "/reservas/*",
+                        API + "/reservas/*/tramos/*/asientos"
         };
 
         public static final String[] AUTH_PUBLICAS_POST = {
