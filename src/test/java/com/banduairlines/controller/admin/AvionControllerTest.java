@@ -1,5 +1,6 @@
 package com.banduairlines.controller.admin;
 
+import com.banduairlines.dto.admin.ActualizarAvionRequest;
 import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -129,6 +131,45 @@ class AvionControllerTest {
                 .andExpect(jsonPath("$[0].matricula").value("CC-BNA"))
                 .andExpect(jsonPath("$[0].estado").value("ACTIVA"))
                 .andExpect(jsonPath("$[0].totalAsientos").value(60));
+    }
+
+    @Test
+    void actualizarDevuelveLaAeronaveModificada() throws Exception {
+        AvionResponse respuesta = AvionResponse.builder()
+                .id(1L)
+                .matricula("CC-BNA")
+                .modelo("Airbus A320neo")
+                .estado(Estado.ACTIVA)
+                .totalAsientos(60)
+                .build();
+
+        when(servicio.actualizar(1L, new ActualizarAvionRequest("CC-BNA", "Airbus A320neo")))
+                .thenReturn(respuesta);
+
+        mockMvc.perform(put("/api/v1/admin/aeronaves/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"matricula": "CC-BNA", "modelo": "Airbus A320neo"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.modelo").value("Airbus A320neo"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"matricula\": \" \", \"modelo\": \"Airbus A320\"}",
+            "{\"matricula\": \"CC-BNA\"}",
+            "{\"matricula\": \"CC-1234567890123\", \"modelo\": \"Airbus A320\"}"
+    })
+    void actualizarRechazaDatosInvalidosSinLlamarAlServicio(String cuerpo) throws Exception {
+        mockMvc.perform(put("/api/v1/admin/aeronaves/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDACION"));
+
+        verifyNoInteractions(servicio);
     }
 
     private String cuerpoConFila(int fila) {

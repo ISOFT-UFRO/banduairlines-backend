@@ -1,5 +1,6 @@
 package com.banduairlines.service.impl;
 
+import com.banduairlines.dto.admin.ActualizarAvionRequest;
 import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
 import com.banduairlines.exception.ConflictoException;
@@ -94,5 +95,28 @@ public class AvionServiceImpl implements AvionService {
                         .totalAsientos((int) avionRepository.contarAsientos(avion.getId()))
                         .build())
                 .toList();
+    }
+
+    @Transactional
+    @Override
+    public AvionResponse actualizar(Long id, ActualizarAvionRequest solicitud) {
+        Avion avion = avionRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Aeronave no encontrada con ID: " + id));
+
+        if (avionRepository.existsByMatriculaAndIdNot(solicitud.matricula(), id)) {
+            throw new ConflictoException("Ya existe una aeronave registrada con la matrícula: " + solicitud.matricula());
+        }
+
+        avion.setMatricula(solicitud.matricula());
+        avion.setModelo(solicitud.modelo());
+        Avion avionGuardado = avionRepository.save(avion);
+
+        return AvionResponse.builder()
+                .id(avionGuardado.getId())
+                .matricula(avionGuardado.getMatricula())
+                .modelo(avionGuardado.getModelo())
+                .estado(avionGuardado.getEstado())
+                .totalAsientos((int) avionRepository.contarAsientos(id))
+                .build();
     }
 }

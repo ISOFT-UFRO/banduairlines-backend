@@ -1,5 +1,6 @@
 package com.banduairlines.controller.admin;
 
+import com.banduairlines.dto.admin.ActualizarAvionRequest;
 import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
 import com.banduairlines.service.admin.AvionService;
@@ -36,5 +37,13 @@ public class AvionController {
     @GetMapping
     public ResponseEntity<List<AvionResponse>> listarAviones() {
         return ResponseEntity.ok(avionService.listar());
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<AvionResponse> actualizarAvion(
+            @PathVariable Long id,
+            @Valid @RequestBody ActualizarAvionRequest request) {
+
+        return ResponseEntity.ok(avionService.actualizar(id, request));
     }
 }

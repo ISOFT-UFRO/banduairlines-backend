@@ -20,4 +20,6 @@ public interface AvionRepository extends JpaRepository<Avion, Long> {
                         where asiento.aeronave.id = :aeronaveId
                         """)
         long contarAsientos(@Param("aeronaveId") Long aeronaveId);
+
+        boolean existsByMatriculaAndIdNot(String matricula, Long id);
     }

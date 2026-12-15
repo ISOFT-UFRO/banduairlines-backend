@@ -1,5 +1,6 @@
 package com.banduairlines.service.impl;
 
+import com.banduairlines.dto.admin.ActualizarAvionRequest;
 import com.banduairlines.dto.admin.AsientoRequest;
 import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
@@ -140,5 +141,59 @@ class AvionServiceImplTest {
                 .containsExactly(Estado.ACTIVA, Estado.RETIRADA);
         assertThat(respuesta).extracting(AvionResponse::getTotalAsientos)
                 .containsExactly(60, 0);
+    }
+
+    @Test
+    @DisplayName("actualizar debe cambiar matrícula y modelo sin alterar el estado")
+    void actualizar_Exito() {
+        // Arrange
+        avionGuardado.setEstado(Estado.MANTENIMIENTO);
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.existsByMatriculaAndIdNot("CC-NVA", 1L)).thenReturn(false);
+        when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
+        when(avionRepository.contarAsientos(1L)).thenReturn(60L);
+
+        // Act
+        AvionResponse respuesta = avionService.actualizar(
+                1L, new ActualizarAvionRequest("CC-NVA", "Airbus A321"));
+
+        // Assert
+        assertThat(respuesta.getId()).isEqualTo(1L);
+        assertThat(respuesta.getMatricula()).isEqualTo("CC-NVA");
+        assertThat(respuesta.getModelo()).isEqualTo("Airbus A321");
+        assertThat(respuesta.getEstado()).isEqualTo(Estado.MANTENIMIENTO);
+        assertThat(respuesta.getTotalAsientos()).isEqualTo(60);
+    }
+
+    @Test
+    @DisplayName("actualizar debe lanzar ConflictoException cuando otra aeronave tiene la matrícula")
+    void actualizar_MatriculaDeOtraAeronave_LanzaConflictoException() {
+        // Arrange
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.existsByMatriculaAndIdNot("CC-BNB", 1L)).thenReturn(true);
+
+        // Act & Assert
+        assertThatThrownBy(() -> avionService.actualizar(
+                1L, new ActualizarAvionRequest("CC-BNB", "Airbus A321")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("Ya existe una aeronave registrada con la matrícula: CC-BNB");
+
+        assertThat(avionGuardado.getMatricula()).isEqualTo("CC-BNA");
+        verify(avionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizar debe lanzar RecursoNoEncontradoException cuando el ID no existe")
+    void actualizar_NoEncontrado_LanzaRecursoNoEncontradoException() {
+        // Arrange
+        when(avionRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> avionService.actualizar(
+                99L, new ActualizarAvionRequest("CC-NVA", "Airbus A321")))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("Aeronave no encontrada con ID: 99");
+
+        verify(avionRepository, never()).save(any());
     }
 }
