@@ -114,4 +114,31 @@ class AvionServiceImplTest {
 
         verify(asientoRepository, never()).findByAeronaveId(anyLong());
     }
+
+    @Test
+    @DisplayName("listar debe retornar todas las aeronaves con su estado y total de asientos")
+    void listar_RetornaAeronavesConTotalDeAsientos() {
+        // Arrange
+        Avion retirada = Avion.builder()
+                .id(2L)
+                .matricula("CC-BNB")
+                .modelo("Airbus A321")
+                .estado(Estado.RETIRADA)
+                .build();
+        when(avionRepository.findAllByOrderByMatriculaAsc())
+                .thenReturn(List.of(avionGuardado, retirada));
+        when(avionRepository.contarAsientos(1L)).thenReturn(60L);
+        when(avionRepository.contarAsientos(2L)).thenReturn(0L);
+
+        // Act
+        List<AvionResponse> respuesta = avionService.listar();
+
+        // Assert
+        assertThat(respuesta).extracting(AvionResponse::getMatricula)
+                .containsExactly("CC-BNA", "CC-BNB");
+        assertThat(respuesta).extracting(AvionResponse::getEstado)
+                .containsExactly(Estado.ACTIVA, Estado.RETIRADA);
+        assertThat(respuesta).extracting(AvionResponse::getTotalAsientos)
+                .containsExactly(60, 0);
+    }
 }

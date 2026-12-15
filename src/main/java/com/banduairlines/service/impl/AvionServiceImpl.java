@@ -80,4 +80,19 @@ public class AvionServiceImpl implements AvionService {
                 .totalAsientos(totalAsientos)
                 .build();
     }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<AvionResponse> listar() {
+        return avionRepository.findAllByOrderByMatriculaAsc()
+                .stream()
+                .map(avion -> AvionResponse.builder()
+                        .id(avion.getId())
+                        .matricula(avion.getMatricula())
+                        .modelo(avion.getModelo())
+                        .estado(avion.getEstado())
+                        .totalAsientos((int) avionRepository.contarAsientos(avion.getId()))
+                        .build())
+                .toList();
+    }
 }

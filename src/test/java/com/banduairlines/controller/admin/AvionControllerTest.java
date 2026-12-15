@@ -18,10 +18,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -106,6 +109,26 @@ class AvionControllerTest {
                 .andExpect(jsonPath("$.totalAsientos").value(1));
 
         verify(servicio).crearAvion(any(AvionRequest.class));
+    }
+
+    @Test
+    void listarDevuelveLasAeronaves() throws Exception {
+        AvionResponse respuesta = AvionResponse.builder()
+                .id(1L)
+                .matricula("CC-BNA")
+                .modelo("Airbus A320")
+                .estado(Estado.ACTIVA)
+                .totalAsientos(60)
+                .build();
+
+        when(servicio.listar()).thenReturn(List.of(respuesta));
+
+        mockMvc.perform(get("/api/v1/admin/aeronaves"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].matricula").value("CC-BNA"))
+                .andExpect(jsonPath("$[0].estado").value("ACTIVA"))
+                .andExpect(jsonPath("$[0].totalAsientos").value(60));
     }
 
     private String cuerpoConFila(int fila) {
