@@ -55,4 +55,12 @@ public class AvionController {
 
         return ResponseEntity.ok(avionService.cambiarEstado(id, request.activo()));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminarAvion(
+            @PathVariable Long id) {
+
+        avionService.eliminar(id);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -144,4 +144,19 @@ public class AvionServiceImpl implements AvionService {
                 .totalAsientos((int) avionRepository.contarAsientos(id))
                 .build();
     }
+
+    @Transactional
+    @Override
+    public void eliminar(Long id) {
+        Avion avion = avionRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Aeronave no encontrada con ID: " + id));
+
+        if (avionRepository.contarVuelos(id) > 0 || avionRepository.contarBoletos(id) > 0) {
+            throw new ConflictoException("No se puede eliminar la aeronave porque tiene vuelos o boletos asociados")
+                    .conCodigo("AERONAVE_EN_USO");
+        }
+
+        asientoRepository.deleteAll(asientoRepository.findByAeronaveId(id));
+        avionRepository.delete(avion);
+    }
 }

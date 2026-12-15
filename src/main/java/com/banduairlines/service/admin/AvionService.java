@@ -17,4 +17,6 @@ public interface AvionService {
     AvionResponse actualizar(Long id, ActualizarAvionRequest solicitud);
 
     AvionResponse cambiarEstado(Long id, boolean activo);
+
+    void eliminar(Long id);
 }

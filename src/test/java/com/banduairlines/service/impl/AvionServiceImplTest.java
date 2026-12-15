@@ -6,6 +6,7 @@ import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
 import com.banduairlines.exception.ConflictoException;
 import com.banduairlines.exception.RecursoNoEncontradoException;
+import com.banduairlines.model.Asiento;
 import com.banduairlines.model.Avion;
 import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.model.enums.Estado;
@@ -247,5 +248,61 @@ class AvionServiceImplTest {
                 .hasMessageContaining("Aeronave no encontrada con ID: 99");
 
         verify(avionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("eliminar debe borrar la aeronave junto con sus asientos")
+    void eliminar_Exito() {
+        List<Asiento> asientos = List.of(Asiento.builder().id(10L).aeronave(avionGuardado).build());
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.contarVuelos(1L)).thenReturn(0L);
+        when(avionRepository.contarBoletos(1L)).thenReturn(0L);
+        when(asientoRepository.findByAeronaveId(1L)).thenReturn(asientos);
+
+        avionService.eliminar(1L);
+
+        verify(asientoRepository).deleteAll(asientos);
+        verify(avionRepository).delete(avionGuardado);
+    }
+
+    @Test
+    @DisplayName("eliminar debe lanzar ConflictoException cuando la aeronave tiene vuelos")
+    void eliminar_ConVuelos_LanzaConflictoException() {
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.contarVuelos(1L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> avionService.eliminar(1L))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("tiene vuelos o boletos asociados");
+
+        verify(asientoRepository, never()).deleteAll(any());
+        verify(avionRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("eliminar debe lanzar ConflictoException cuando sus asientos tienen boletos")
+    void eliminar_ConBoletos_LanzaConflictoException() {
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.contarVuelos(1L)).thenReturn(0L);
+        when(avionRepository.contarBoletos(1L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> avionService.eliminar(1L))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("tiene vuelos o boletos asociados");
+
+        verify(asientoRepository, never()).deleteAll(any());
+        verify(avionRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("eliminar debe lanzar RecursoNoEncontradoException cuando el ID no existe")
+    void eliminar_NoEncontrado_LanzaRecursoNoEncontradoException() {
+        when(avionRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> avionService.eliminar(99L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("Aeronave no encontrada con ID: 99");
+
+        verify(avionRepository, never()).delete(any());
     }
 }

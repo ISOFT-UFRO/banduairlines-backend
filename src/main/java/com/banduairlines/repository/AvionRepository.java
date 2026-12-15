@@ -37,4 +37,18 @@ public interface AvionRepository extends JpaRepository<Avion, Long> {
                             or vuelo.id in (select seguimiento.vueloId from SeguimientoVuelo seguimiento))
                         """)
         long contarVuelosPendientes(@Param("aeronaveId") Long aeronaveId, @Param("ahora") LocalDateTime ahora);
+
+        @Query("""
+                        select count(vuelo)
+                        from Vuelo vuelo
+                        where vuelo.aeronave.id = :aeronaveId
+                        """)
+        long contarVuelos(@Param("aeronaveId") Long aeronaveId);
+
+        @Query("""
+                        select count(boleto)
+                        from Boleto boleto
+                        where boleto.asientoId.aeronave.id = :aeronaveId
+                        """)
+        long contarBoletos(@Param("aeronaveId") Long aeronaveId);
     }

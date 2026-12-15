@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -202,6 +203,14 @@ class AvionControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDACION"));
 
         verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void eliminarDevuelveSinContenido() throws Exception {
+        mockMvc.perform(delete("/api/v1/admin/aeronaves/1"))
+                .andExpect(status().isNoContent());
+
+        verify(servicio).eliminar(1L);
     }
 
     private String cuerpoConFila(int fila) {
