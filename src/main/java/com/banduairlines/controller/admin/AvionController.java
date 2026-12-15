@@ -3,6 +3,7 @@ package com.banduairlines.controller.admin;
 import com.banduairlines.dto.admin.ActualizarAvionRequest;
 import com.banduairlines.dto.admin.AvionRequest;
 import com.banduairlines.dto.admin.AvionResponse;
+import com.banduairlines.dto.admin.EstadoRequest;
 import com.banduairlines.service.admin.AvionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -45,5 +46,13 @@ public class AvionController {
             @Valid @RequestBody ActualizarAvionRequest request) {
 
         return ResponseEntity.ok(avionService.actualizar(id, request));
+    }
+
+    @PatchMapping("/{id}/estado")
+    public ResponseEntity<AvionResponse> cambiarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody EstadoRequest request) {
+
+        return ResponseEntity.ok(avionService.cambiarEstado(id, request.activo()));
     }
 }

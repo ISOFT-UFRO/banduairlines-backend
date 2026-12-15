@@ -11,6 +11,7 @@ import com.banduairlines.model.enums.Estado;
 import com.banduairlines.repository.AsientoRepository;
 import com.banduairlines.repository.AvionRepository;
 import com.banduairlines.service.admin.AvionService;
+import com.banduairlines.service.tracking.RelojOperacional;
 
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class AvionServiceImpl implements AvionService {
 
     private final AvionRepository avionRepository;
     private final AsientoRepository asientoRepository;
+    private final RelojOperacional reloj;
 
     @Transactional
     @Override
@@ -109,6 +111,29 @@ public class AvionServiceImpl implements AvionService {
 
         avion.setMatricula(solicitud.matricula());
         avion.setModelo(solicitud.modelo());
+        Avion avionGuardado = avionRepository.save(avion);
+
+        return AvionResponse.builder()
+                .id(avionGuardado.getId())
+                .matricula(avionGuardado.getMatricula())
+                .modelo(avionGuardado.getModelo())
+                .estado(avionGuardado.getEstado())
+                .totalAsientos((int) avionRepository.contarAsientos(id))
+                .build();
+    }
+
+    @Transactional
+    @Override
+    public AvionResponse cambiarEstado(Long id, boolean activo) {
+        Avion avion = avionRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Aeronave no encontrada con ID: " + id));
+
+        if (!activo && avionRepository.contarVuelosPendientes(id, reloj.ahora()) > 0) {
+            throw new ConflictoException("No se puede desactivar la aeronave porque tiene vuelos pendientes")
+                    .conCodigo("AERONAVE_CON_VUELOS_PENDIENTES");
+        }
+
+        avion.setEstado(activo ? Estado.ACTIVA : Estado.MANTENIMIENTO);
         Avion avionGuardado = avionRepository.save(avion);
 
         return AvionResponse.builder()

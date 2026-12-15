@@ -26,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -166,6 +167,37 @@ class AvionControllerTest {
         mockMvc.perform(put("/api/v1/admin/aeronaves/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDACION"));
+
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void cambiarEstadoDevuelveLaAeronaveActualizada() throws Exception {
+        AvionResponse respuesta = AvionResponse.builder()
+                .id(1L)
+                .matricula("CC-BNA")
+                .modelo("Airbus A320")
+                .estado(Estado.MANTENIMIENTO)
+                .totalAsientos(60)
+                .build();
+
+        when(servicio.cambiarEstado(1L, false)).thenReturn(respuesta);
+
+        mockMvc.perform(patch("/api/v1/admin/aeronaves/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"activo\": false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.estado").value("MANTENIMIENTO"));
+    }
+
+    @Test
+    void cambiarEstadoRechazaCuerpoSinActivoSinLlamarAlServicio() throws Exception {
+        mockMvc.perform(patch("/api/v1/admin/aeronaves/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDACION"));
 

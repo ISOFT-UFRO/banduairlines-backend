@@ -15,4 +15,6 @@ public interface AvionService {
     List<AvionResponse> listar();
 
     AvionResponse actualizar(Long id, ActualizarAvionRequest solicitud);
+
+    AvionResponse cambiarEstado(Long id, boolean activo);
 }

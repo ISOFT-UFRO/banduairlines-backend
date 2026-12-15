@@ -12,6 +12,7 @@ import com.banduairlines.model.enums.Estado;
 import com.banduairlines.repository.AsientoRepository;
 import com.banduairlines.repository.AvionRepository;
 import com.banduairlines.service.impl.AvionServiceImplTest;
+import com.banduairlines.service.tracking.RelojOperacional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +41,9 @@ class AvionServiceImplTest {
 
     @Mock
     private AsientoRepository asientoRepository;
+
+    @Mock
+    private RelojOperacional reloj;
 
     @InjectMocks
     private AvionServiceImpl avionService;
@@ -191,6 +196,73 @@ class AvionServiceImplTest {
         // Act & Assert
         assertThatThrownBy(() -> avionService.actualizar(
                 99L, new ActualizarAvionRequest("CC-NVA", "Airbus A321")))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("Aeronave no encontrada con ID: 99");
+
+        verify(avionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cambiarEstado debe dejar en MANTENIMIENTO la aeronave sin vuelos pendientes")
+    void cambiarEstado_DesactivarSinVuelosPendientes() {
+        // Arrange
+        LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
+        when(reloj.ahora()).thenReturn(ahora);
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.contarVuelosPendientes(1L, ahora)).thenReturn(0L);
+        when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
+        when(avionRepository.contarAsientos(1L)).thenReturn(60L);
+
+        // Act
+        AvionResponse respuesta = avionService.cambiarEstado(1L, false);
+
+        // Assert
+        assertThat(respuesta.getEstado()).isEqualTo(Estado.MANTENIMIENTO);
+        assertThat(respuesta.getTotalAsientos()).isEqualTo(60);
+    }
+
+    @Test
+    @DisplayName("cambiarEstado debe lanzar ConflictoException al desactivar con vuelos pendientes")
+    void cambiarEstado_DesactivarConVuelosPendientes_LanzaConflictoException() {
+        // Arrange
+        LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
+        when(reloj.ahora()).thenReturn(ahora);
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.contarVuelosPendientes(1L, ahora)).thenReturn(1L);
+
+        // Act & Assert
+        assertThatThrownBy(() -> avionService.cambiarEstado(1L, false))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("tiene vuelos pendientes");
+
+        assertThat(avionGuardado.getEstado()).isEqualTo(Estado.ACTIVA);
+        verify(avionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cambiarEstado debe activar la aeronave sin revisar sus vuelos")
+    void cambiarEstado_Activar() {
+        // Arrange
+        avionGuardado.setEstado(Estado.MANTENIMIENTO);
+        when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
+        when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
+
+        // Act
+        AvionResponse respuesta = avionService.cambiarEstado(1L, true);
+
+        // Assert
+        assertThat(respuesta.getEstado()).isEqualTo(Estado.ACTIVA);
+        verify(avionRepository, never()).contarVuelosPendientes(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("cambiarEstado debe lanzar RecursoNoEncontradoException cuando el ID no existe")
+    void cambiarEstado_NoEncontrado_LanzaRecursoNoEncontradoException() {
+        // Arrange
+        when(avionRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> avionService.cambiarEstado(99L, false))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessageContaining("Aeronave no encontrada con ID: 99");
 
