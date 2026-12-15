@@ -124,7 +124,6 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("listar debe retornar todas las aeronaves con su estado y total de asientos")
     void listar_RetornaAeronavesConTotalDeAsientos() {
-        // Arrange
         Avion retirada = Avion.builder()
                 .id(2L)
                 .matricula("CC-BNB")
@@ -136,10 +135,8 @@ class AvionServiceImplTest {
         when(avionRepository.contarAsientos(1L)).thenReturn(60L);
         when(avionRepository.contarAsientos(2L)).thenReturn(0L);
 
-        // Act
         List<AvionResponse> respuesta = avionService.listar();
 
-        // Assert
         assertThat(respuesta).extracting(AvionResponse::getMatricula)
                 .containsExactly("CC-BNA", "CC-BNB");
         assertThat(respuesta).extracting(AvionResponse::getEstado)
@@ -151,18 +148,15 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("actualizar debe cambiar matrícula y modelo sin alterar el estado")
     void actualizar_Exito() {
-        // Arrange
         avionGuardado.setEstado(Estado.MANTENIMIENTO);
         when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
         when(avionRepository.existsByMatriculaAndIdNot("CC-NVA", 1L)).thenReturn(false);
         when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
         when(avionRepository.contarAsientos(1L)).thenReturn(60L);
 
-        // Act
         AvionResponse respuesta = avionService.actualizar(
                 1L, new ActualizarAvionRequest("CC-NVA", "Airbus A321"));
 
-        // Assert
         assertThat(respuesta.getId()).isEqualTo(1L);
         assertThat(respuesta.getMatricula()).isEqualTo("CC-NVA");
         assertThat(respuesta.getModelo()).isEqualTo("Airbus A321");
@@ -173,11 +167,9 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("actualizar debe lanzar ConflictoException cuando otra aeronave tiene la matrícula")
     void actualizar_MatriculaDeOtraAeronave_LanzaConflictoException() {
-        // Arrange
         when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
         when(avionRepository.existsByMatriculaAndIdNot("CC-BNB", 1L)).thenReturn(true);
 
-        // Act & Assert
         assertThatThrownBy(() -> avionService.actualizar(
                 1L, new ActualizarAvionRequest("CC-BNB", "Airbus A321")))
                 .isInstanceOf(ConflictoException.class)
@@ -190,10 +182,8 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("actualizar debe lanzar RecursoNoEncontradoException cuando el ID no existe")
     void actualizar_NoEncontrado_LanzaRecursoNoEncontradoException() {
-        // Arrange
         when(avionRepository.findById(99L)).thenReturn(Optional.empty());
 
-        // Act & Assert
         assertThatThrownBy(() -> avionService.actualizar(
                 99L, new ActualizarAvionRequest("CC-NVA", "Airbus A321")))
                 .isInstanceOf(RecursoNoEncontradoException.class)
@@ -205,7 +195,6 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("cambiarEstado debe dejar en MANTENIMIENTO la aeronave sin vuelos pendientes")
     void cambiarEstado_DesactivarSinVuelosPendientes() {
-        // Arrange
         LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
         when(reloj.ahora()).thenReturn(ahora);
         when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
@@ -213,10 +202,8 @@ class AvionServiceImplTest {
         when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
         when(avionRepository.contarAsientos(1L)).thenReturn(60L);
 
-        // Act
         AvionResponse respuesta = avionService.cambiarEstado(1L, false);
 
-        // Assert
         assertThat(respuesta.getEstado()).isEqualTo(Estado.MANTENIMIENTO);
         assertThat(respuesta.getTotalAsientos()).isEqualTo(60);
     }
@@ -224,13 +211,11 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("cambiarEstado debe lanzar ConflictoException al desactivar con vuelos pendientes")
     void cambiarEstado_DesactivarConVuelosPendientes_LanzaConflictoException() {
-        // Arrange
         LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
         when(reloj.ahora()).thenReturn(ahora);
         when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
         when(avionRepository.contarVuelosPendientes(1L, ahora)).thenReturn(1L);
 
-        // Act & Assert
         assertThatThrownBy(() -> avionService.cambiarEstado(1L, false))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessageContaining("tiene vuelos pendientes");
@@ -242,15 +227,12 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("cambiarEstado debe activar la aeronave sin revisar sus vuelos")
     void cambiarEstado_Activar() {
-        // Arrange
         avionGuardado.setEstado(Estado.MANTENIMIENTO);
         when(avionRepository.findById(1L)).thenReturn(Optional.of(avionGuardado));
         when(avionRepository.save(avionGuardado)).thenReturn(avionGuardado);
 
-        // Act
         AvionResponse respuesta = avionService.cambiarEstado(1L, true);
 
-        // Assert
         assertThat(respuesta.getEstado()).isEqualTo(Estado.ACTIVA);
         verify(avionRepository, never()).contarVuelosPendientes(anyLong(), any());
     }
@@ -258,10 +240,8 @@ class AvionServiceImplTest {
     @Test
     @DisplayName("cambiarEstado debe lanzar RecursoNoEncontradoException cuando el ID no existe")
     void cambiarEstado_NoEncontrado_LanzaRecursoNoEncontradoException() {
-        // Arrange
         when(avionRepository.findById(99L)).thenReturn(Optional.empty());
 
-        // Act & Assert
         assertThatThrownBy(() -> avionService.cambiarEstado(99L, false))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessageContaining("Aeronave no encontrada con ID: 99");
