@@ -23,7 +23,7 @@ public class CheckinController {
         this.checkinService = checkinService;
     }
 
-    @PostMapping("/checkin")
+    @PostMapping("/invitado/checkin")
     public ResponseEntity<?> checkinNoRegistrado(@RequestBody CheckinNoRegistradoDto cnr) {
         Reserva reserva = checkinService.obtenerReserva(cnr.pnr());
         if (reserva == null) {
@@ -38,6 +38,7 @@ public class CheckinController {
             checkinService.realizarCheckin(cnr.pasajeros(),reserva,vuelo);
             return new ResponseEntity<>(HttpStatus.CREATED);
         }
+        System.out.println("!/!/ not found");
         throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
     }
     

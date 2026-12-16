@@ -16,4 +16,8 @@ public interface TarjetaEmbarqueRepository extends JpaRepository<TarjetaEmbarque
     List<TarjetaEmbarque> findByBoletoReservaId(Reserva reserva);
     List<TarjetaEmbarque> findByBoletoVueloId(Vuelo vuelo);
     Collection<TarjetaEmbarque> findByBoletoReserva(Reserva reserva);
+
+    boolean existsByBoleto_Reserva_IdAndBoleto_VueloId(Long id, Vuelo vuelo);
+
+    boolean existsByCodigoEmbarque(String codigo);
 }
