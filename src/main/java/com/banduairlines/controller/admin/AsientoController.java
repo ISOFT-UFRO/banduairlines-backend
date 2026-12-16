@@ -1,8 +1,10 @@
 package com.banduairlines.controller.admin;
 
+import com.banduairlines.dto.admin.AsientoRequest;
 import com.banduairlines.dto.admin.AsientoResponse;
 import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.service.admin.AsientoService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,5 +50,13 @@ public class AsientoController {
                 esPreferente);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<AsientoResponse> actualizarAsiento(
+            @PathVariable Long id,
+            @Valid @RequestBody AsientoRequest request) {
+
+        return ResponseEntity.ok(asientoService.actualizar(id, request));
     }
 }
