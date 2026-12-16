@@ -19,4 +19,6 @@ public interface TarifaService {
 
     TarifaResponse actualizarPrecio(
             Long vueloId, Long id, BigDecimal precio);
+
+    void eliminar(Long vueloId, Long id);
 }

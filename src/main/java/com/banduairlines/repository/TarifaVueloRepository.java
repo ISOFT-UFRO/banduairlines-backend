@@ -52,6 +52,13 @@ public interface TarifaVueloRepository extends JpaRepository<TarifaVuelo, Long> 
             @Param("claseCabina") ClaseCabina claseCabina,
             @Param("packId") Long packId);
 
+    @Query("""
+            select count(boleto)
+            from Boleto boleto
+            where boleto.tarifaVueloId.id = :id
+            """)
+    long contarBoletosAdministracion(@Param("id") Long id);
+
     interface PrecioMinimoVuelo {
         Long getVueloId();
         BigDecimal getPrecioDesde();

@@ -1,5 +1,6 @@
 package com.banduairlines.service.admin;
 
+import com.banduairlines.dto.admin.AsientoRequest;
 import com.banduairlines.dto.admin.AsientoResponse;
 import com.banduairlines.model.enums.ClaseCabina;
 
@@ -19,4 +20,8 @@ public interface AsientoService {
                         String letra,
                         ClaseCabina claseCabina,
                         Boolean esPreferente);
+
+        AsientoResponse actualizar(Long id, AsientoRequest solicitud);
+
+        void eliminar(Long id);
 }
