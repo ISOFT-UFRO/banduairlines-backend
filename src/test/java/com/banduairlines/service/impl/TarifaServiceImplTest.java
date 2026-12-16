@@ -255,6 +255,44 @@ class TarifaServiceImplTest {
         verify(tarifas, never()).saveAndFlush(any(TarifaVuelo.class));
     }
 
+    @Test
+    void eliminarBorraLaTarifaSinBoletos() {
+        TarifaVuelo tarifa = tarifa(true);
+        when(vuelos.findById(1L)).thenReturn(Optional.of(vuelo()));
+        when(tarifas.buscarAdministracion(1L, 10L)).thenReturn(Optional.of(tarifa));
+        when(tarifas.contarBoletosAdministracion(10L)).thenReturn(0L);
+
+        servicio.eliminar(1L, 10L);
+
+        verify(tarifas).delete(tarifa);
+    }
+
+    @Test
+    void eliminarRechazaTarifaConBoletos() {
+        when(vuelos.findById(1L)).thenReturn(Optional.of(vuelo()));
+        when(tarifas.buscarAdministracion(1L, 10L)).thenReturn(Optional.of(tarifa(true)));
+        when(tarifas.contarBoletosAdministracion(10L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> servicio.eliminar(1L, 10L))
+                .isInstanceOfSatisfying(
+                        ConflictoException.class,
+                        excepcion -> assertThat(excepcion.getCodigo())
+                                .isEqualTo("TARIFA_EN_USO"));
+
+        verify(tarifas, never()).delete(any(TarifaVuelo.class));
+    }
+
+    @Test
+    void eliminarRechazaTarifaQueNoExisteDentroDelVuelo() {
+        when(vuelos.findById(1L)).thenReturn(Optional.of(vuelo()));
+        when(tarifas.buscarAdministracion(1L, 99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.eliminar(1L, 99L))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        verify(tarifas, never()).delete(any(TarifaVuelo.class));
+    }
+
     private void prepararCabina() {
         when(asientos.findByAeronaveIdAndClaseCabina(
                 3L, ClaseCabina.ECONOMY))

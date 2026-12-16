@@ -238,6 +238,14 @@ class TarifaControllerTest {
                 .andExpect(jsonPath("$.code").value(codigo));
     }
 
+    @Test
+    void eliminarDevuelve204() throws Exception {
+        mockMvc.perform(delete(RUTA + "/10"))
+                .andExpect(status().isNoContent());
+
+        verify(servicio).eliminar(1L, 10L);
+    }
+
     private TarifaResponse respuesta(BigDecimal precio) {
         return new TarifaResponse(
                 10L,

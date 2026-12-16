@@ -104,6 +104,21 @@ public class TarifaServiceImpl implements TarifaService {
         return convertirRespuesta(tarifas.saveAndFlush(tarifa));
     }
 
+    @Override
+    @Transactional
+    public void eliminar(Long vueloId, Long id) {
+        buscarVuelo(vueloId);
+        TarifaVuelo tarifa = buscarTarifa(vueloId, id);
+
+        if (tarifas.contarBoletosAdministracion(id) > 0) {
+            throw new ConflictoException(
+                    "No se puede eliminar la tarifa porque tiene boletos asociados")
+                    .conCodigo("TARIFA_EN_USO");
+        }
+
+        tarifas.delete(tarifa);
+    }
+
     private Vuelo buscarVuelo(Long id) {
         return vuelos.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Vuelo", id));
