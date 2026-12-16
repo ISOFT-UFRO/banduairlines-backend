@@ -111,6 +111,23 @@ public class AsientoServiceImpl implements AsientoService {
         return convertirRespuesta(asientoRepository.save(asiento));
     }
 
+    @Override
+    @Transactional
+    public void eliminar(Long id) {
+        Asiento asiento = asientoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Asiento no encontrado con ID: " + id));
+
+        if (asientoRepository.contarBoletos(id) > 0) {
+            throw new ConflictoException(
+                    "No se puede eliminar el asiento porque tiene boletos asociados")
+                    .conCodigo("ASIENTO_EN_USO");
+        }
+
+        exigirCupos(asiento);
+        asientoRepository.delete(asiento);
+    }
+
     private void exigirCupos(Asiento asiento) {
         if (asientoRepository.contarVuelosSinCuposLibres(
                 asiento.getAeronave().getId(), asiento.getClaseCabina(), reloj.ahora()) > 0) {

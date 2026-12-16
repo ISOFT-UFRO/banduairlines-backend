@@ -233,6 +233,56 @@ class AsientoServiceImplTest {
                 .hasMessage("Asiento no encontrado con ID: 99");
     }
 
+    @Test
+    void eliminar_sinBoletosYConCupos() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
+        when(reloj.ahora()).thenReturn(ahora);
+        when(asientoRepository.findById(10L)).thenReturn(Optional.of(asiento));
+        when(asientoRepository.contarBoletos(10L)).thenReturn(0L);
+        when(asientoRepository.contarVuelosSinCuposLibres(
+                1L, ClaseCabina.BUSINESS, ahora)).thenReturn(0L);
+
+        asientoService.eliminar(10L);
+
+        verify(asientoRepository).delete(asiento);
+    }
+
+    @Test
+    void eliminar_rechazaAsientoConBoletos() {
+        when(asientoRepository.findById(10L)).thenReturn(Optional.of(asiento));
+        when(asientoRepository.contarBoletos(10L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> asientoService.eliminar(10L))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("tiene boletos asociados");
+
+        verify(asientoRepository, never()).delete(any());
+    }
+
+    @Test
+    void eliminar_rechazaSinCuposLibres() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 12, 15, 12, 0);
+        when(reloj.ahora()).thenReturn(ahora);
+        when(asientoRepository.findById(10L)).thenReturn(Optional.of(asiento));
+        when(asientoRepository.contarVuelosSinCuposLibres(
+                1L, ClaseCabina.BUSINESS, ahora)).thenReturn(1L);
+
+        assertThatThrownBy(() -> asientoService.eliminar(10L))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessageContaining("ya vendieron todos los asientos");
+
+        verify(asientoRepository, never()).delete(any());
+    }
+
+    @Test
+    void eliminar_asientoNoExiste() {
+        when(asientoRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> asientoService.eliminar(99L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessage("Asiento no encontrado con ID: 99");
+    }
+
     private AsientoRequest solicitud(
             int fila, String letra, ClaseCabina claseCabina, boolean esPreferente) {
         AsientoRequest solicitud = new AsientoRequest();

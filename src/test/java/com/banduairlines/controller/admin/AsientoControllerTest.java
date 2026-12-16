@@ -24,6 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -170,5 +171,13 @@ class AsientoControllerTest {
                                 .andExpect(jsonPath("$.code").value("VALIDACION"));
 
                 verifyNoInteractions(asientoService);
+        }
+
+        @Test
+        void eliminarAsiento_retorna204() throws Exception {
+                mockMvc.perform(delete("/api/v1/admin/asientos/10"))
+                                .andExpect(status().isNoContent());
+
+                verify(asientoService).eliminar(10L);
         }
 }

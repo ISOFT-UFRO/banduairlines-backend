@@ -59,4 +59,12 @@ public class AsientoController {
 
         return ResponseEntity.ok(asientoService.actualizar(id, request));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminarAsiento(
+            @PathVariable Long id) {
+
+        asientoService.eliminar(id);
+        return ResponseEntity.noContent().build();
+    }
 }

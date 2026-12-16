@@ -22,4 +22,6 @@ public interface AsientoService {
                         Boolean esPreferente);
 
         AsientoResponse actualizar(Long id, AsientoRequest solicitud);
+
+        void eliminar(Long id);
 }
