@@ -6,21 +6,26 @@ import com.banduairlines.dto.checkin.IdentificacionDto;
 import org.springframework.web.bind.annotation.*;
 
 import com.banduairlines.dto.checkin.ItinerarioDTO;
-import com.banduairlines.service.checkin.ItinerarioService;
+import com.banduairlines.service.checkin.CheckinItinerarioService;
 
 @RestController
-@RequestMapping("/api/v1/checkin/invitado")
-public class ItinerarioController {
+@RequestMapping("/api/v1/checkin")
+public class CheckinItinerarioController {
 
-    private final ItinerarioService itinerarioReservaService;
+    private final CheckinItinerarioService itinerarioReservaService;
 
-    public ItinerarioController(ItinerarioService itinerarioReservaService) {
+    public CheckinItinerarioController(CheckinItinerarioService itinerarioReservaService) {
         this.itinerarioReservaService = itinerarioReservaService;
     }
 
-    @PostMapping("/itinerario")
+    @PostMapping("/invitado/itinerario")
     public List<ItinerarioDTO> consultarItinerario(@RequestBody IdentificacionDto identificacion) {
 
         return itinerarioReservaService.consultarItinerario(identificacion.pnr(), identificacion.apellidos());
+    }
+
+    @GetMapping("/usuario/itinerario")
+    public List<ItinerarioDTO> consultarItinerarioUsuario() {
+        return itinerarioReservaService.consultarItinerarioUsuarioActual();
     }
 }
