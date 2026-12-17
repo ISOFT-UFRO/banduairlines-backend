@@ -94,8 +94,11 @@ public class PagoServiceImpl implements PagoService {
     @Override
     public PagoIniciadoResponse iniciarPago(IniciarPagoRequest request, String serviceKey) {
         validarServiceKey(serviceKey);
+        return iniciarPagoReserva(request.reservaId());
+    }
 
-        Long reservaId = request.reservaId();
+    @Override
+    public PagoIniciadoResponse iniciarPagoReserva(Long reservaId) {
         ReservaParaPago reservaInfo = reservaConsultaInterna.obtenerParaPago(reservaId);
 
         if (reservaInfo.estado() != EstadoReserva.PENDIENTE_PAGO) {

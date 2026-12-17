@@ -8,6 +8,12 @@ public interface PagoService {
 
     PagoIniciadoResponse iniciarPago(IniciarPagoRequest request, String serviceKey);
 
+    /**
+     * Inicia (o reutiliza) el cobro en Flow de una reserva. Lo usa RESERVA dentro del mismo backend,
+     * a través de CobroReservaService, por lo que no exige X-Service-Key.
+     */
+    PagoIniciadoResponse iniciarPagoReserva(Long reservaId);
+
     PagoDetalleResponse obtenerPago(Long pagoId, String compraToken);
 
     void procesarNotificacionFlow(String token);
