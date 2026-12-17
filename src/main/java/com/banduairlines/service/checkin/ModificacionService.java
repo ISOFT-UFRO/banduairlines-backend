@@ -1,6 +1,7 @@
 package com.banduairlines.service.checkin;
 
 import com.banduairlines.dto.checkin.ModificacionDto;
+import com.banduairlines.dto.checkin.ModificacionUsuarioDto;
 import com.banduairlines.dto.checkin.PasajeroModificacionDto;
 import com.banduairlines.exception.ConflictoException;
 import com.banduairlines.exception.RecursoNoEncontradoException;
@@ -11,6 +12,7 @@ import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Extra;
 import com.banduairlines.model.Pasajero;
 import com.banduairlines.model.Reserva;
+import com.banduairlines.model.Usuario;
 import com.banduairlines.model.Vuelo;
 import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.model.enums.TipoPasajero;
@@ -34,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -81,13 +84,41 @@ public class ModificacionService {
             throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
         }
 
+        aplicarCambio(reserva, null, modificacion.pasajeros(), null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void modificarAsientosUsuario(Long usuarioId, ModificacionUsuarioDto modificacion) {
+        exigirPasajerosSinRepetir(modificacion.pasajeros());
+
+        ReservaVuelo proximo = reservaRepository.findByUsuarioId(usuarioId).stream()
+                .map(reserva -> {
+                    Vuelo vuelo = checkinService.buscarVueloEnPeriodoCheckin(reserva);
+                    return vuelo != null ? new ReservaVuelo(reserva, vuelo) : null;
+                })
+                .filter(Objects::nonNull)
+                .min(Comparator
+                        .comparing((ReservaVuelo rv) -> rv.vuelo().getSalidaProgramada())
+                        .thenComparing(rv -> rv.reserva().getId()))
+                .orElseThrow(() -> new ReglaNegocioException(
+                        "No hay reservas con vuelos elegibles para modificar asientos"));
+
+        aplicarCambio(proximo.reserva(), usuarioId, modificacion.pasajeros(), proximo.vuelo());
+    }
+
+    private void aplicarCambio(Reserva reserva, Long usuarioId, List<PasajeroModificacionDto> pasajeros,
+                               Vuelo vueloSeleccionado) {
         reserva = reservaRepository.findByIdForUpdate(reserva.getId())
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No hay reservas registradas bajo estos datos"));
+        if (usuarioId != null && !perteneceAlUsuario(reserva, usuarioId)) {
+            throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
+        }
 
         List<Boleto> boletos = boletoRepository.findByReserva_IdOrderByOrdenTramoAscIdAsc(reserva.getId());
-        Vuelo vuelo = obtenerVueloVigente(boletos);
-
+        Vuelo vuelo = vueloSeleccionado == null
+                ? obtenerVueloVigente(boletos)
+                : obtenerVueloDeReserva(boletos, vueloSeleccionado);
         catalogoReservaRepository.bloquearVuelo(vuelo.getId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Vuelo", vuelo.getId()));
 
@@ -102,7 +133,20 @@ public class ModificacionService {
         List<Boleto> boletosDelVuelo = boletos.stream()
                 .filter(b -> b.getVueloId().getId().equals(vuelo.getId()))
                 .toList();
-        actualizarAsientos(modificacion, reserva, boletos, boletosDelVuelo, vuelo);
+        actualizarAsientos(pasajeros, reserva, boletos, boletosDelVuelo, vuelo);
+    }
+
+    private boolean perteneceAlUsuario(Reserva reserva, Long usuarioId) {
+        Usuario usuario = reserva.getUsuario();
+        return usuario != null && usuario.getId().equals(usuarioId);
+    }
+
+    private Vuelo obtenerVueloDeReserva(List<Boleto> boletos, Vuelo vueloSeleccionado) {
+        return boletos.stream()
+                .map(Boleto::getVueloId)
+                .filter(vuelo -> vuelo.getId().equals(vueloSeleccionado.getId()))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Vuelo", vueloSeleccionado.getId()));
     }
 
     private void exigirPasajerosSinRepetir(List<PasajeroModificacionDto> pasajeros) {
@@ -140,7 +184,7 @@ public class ModificacionService {
                 && !ahora.isAfter(salida.minusHours(HORAS_ANTES_SALIDA));
     }
 
-    private void actualizarAsientos(ModificacionDto modificacion, Reserva reserva, List<Boleto> boletos,
+    private void actualizarAsientos(List<PasajeroModificacionDto> pasajeros, Reserva reserva, List<Boleto> boletos,
                                     List<Boleto> boletosDelVuelo, Vuelo vuelo) {
         List<Pasajero> pasajerosDisponibles = new ArrayList<>(
                 pasajeroRepository.findByReserva_IdOrderByIdAsc(reserva.getId()));
@@ -160,7 +204,7 @@ public class ModificacionService {
                 LocalDateTime.now(clock)));
         Map<Boleto, Extra> cargosAsiento = new LinkedHashMap<>();
 
-        for (PasajeroModificacionDto pasajeroDto : modificacion.pasajeros()) {
+        for (PasajeroModificacionDto pasajeroDto : pasajeros) {
             Pasajero pasajero = pasajerosDisponibles.stream()
                     .filter(p -> p.getNombre().equalsIgnoreCase(pasajeroDto.nombres().trim())
                             && p.getApellido().equalsIgnoreCase(pasajeroDto.apellidos().trim()))
@@ -230,5 +274,8 @@ public class ModificacionService {
     private ConflictoException asientoNoDisponible(String codigo, Boleto boleto, String motivo) {
         return new ConflictoException("El asiento " + codigo + " del vuelo "
                 + boleto.getVueloId().getCodigoVuelo() + " " + motivo).conCodigo(ASIENTO_NO_DISPONIBLE);
+    }
+
+    private record ReservaVuelo(Reserva reserva, Vuelo vuelo) {
     }
 }
