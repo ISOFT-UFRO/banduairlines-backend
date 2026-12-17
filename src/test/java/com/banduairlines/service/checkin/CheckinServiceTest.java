@@ -1,45 +1,58 @@
 package com.banduairlines.service.checkin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.banduairlines.dto.checkin.CheckinPasajeroDto;
 import com.banduairlines.dto.checkin.PasajeroCheckinResponse;
+import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Pasajero;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.TarjetaEmbarque;
 import com.banduairlines.model.Vuelo;
+import com.banduairlines.model.enums.EstadoReserva;
+import com.banduairlines.model.enums.EstadoVuelo;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.PasajeroRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
+import com.banduairlines.service.tracking.EstadoOperacional;
+import com.banduairlines.service.tracking.EstadoOperacionalConsulta;
 
 @ExtendWith(MockitoExtension.class)
 class CheckinServiceTest {
 
+    // Hora de Chile, como los vuelos; el reloj del servidor está en UTC (12:00 en Santiago = 15:00 UTC)
+    private static final ZoneId SANTIAGO = ZoneId.of("America/Santiago");
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 12, 10, 12, 0);
 
     @Mock private BoletoRepository boletoRepository;
     @Mock private ReservaRepository reservaRepository;
     @Mock private PasajeroRepository pasajeroRepository;
     @Mock private TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
+    @Mock private EstadoOperacionalConsulta estadosTracking;
 
     private CheckinService service;
-    private final Reserva reserva = Reserva.builder().id(1L).build();
+    private final Reserva reserva = Reserva.builder().id(1L).estado(EstadoReserva.CONFIRMADA).build();
     private final Pasajero ana = Pasajero.builder().id(1L).nombre("Ana").apellido("Soto").build();
     private final Pasajero luis = Pasajero.builder().id(2L).nombre("Luis").apellido("Soto").build();
     private final List<Boleto> boletos = new ArrayList<>();
@@ -48,12 +61,17 @@ class CheckinServiceTest {
     @BeforeEach
     void setUp() {
         service = new CheckinService(boletoRepository, reservaRepository, pasajeroRepository,
-                tarjetaEmbarqueRepository, Clock.fixed(AHORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+                tarjetaEmbarqueRepository, estadosTracking, Clock.systemUTC());
+        usarHora(AHORA);
+        lenient().when(estadosTracking.estadosDeVuelos(anyCollection())).thenReturn(Map.of());
         lenient().when(boletoRepository.findByReserva_IdOrderByOrdenTramoAscIdAsc(1L)).thenReturn(boletos);
         lenient().when(tarjetaEmbarqueRepository.findByBoletoReserva(reserva)).thenReturn(tarjetas);
         lenient().when(tarjetaEmbarqueRepository.existsByBoleto_Reserva_IdAndBoleto_VueloId(eq(1L), any()))
                 .thenAnswer(llamada -> tarjetas.stream()
                         .anyMatch(tarjeta -> tarjeta.getBoleto().getVueloId() == llamada.getArgument(1)));
+        lenient().when(boletoRepository.findByPasajeroId(any())).thenAnswer(llamada -> boletos.stream()
+                .filter(boleto -> boleto.getPasajeroId() == llamada.getArgument(0)).toList());
+        lenient().when(pasajeroRepository.findByReservaId(1L)).thenReturn(List.of(ana, luis));
     }
 
     @Test
@@ -106,13 +124,56 @@ class CheckinServiceTest {
     }
 
     @Test
+    void periodo_seCalculaConLaHoraDeChileAunqueElServidorEsteEnUtc() {
+        Vuelo vuelo = vuelo(10L, AHORA.plusHours(2));
+
+        assertThat(service.estaEnPeriodoCheckin(vuelo)).isTrue();
+        usarHora(AHORA.plusMinutes(60));
+        assertThat(service.estaEnPeriodoCheckin(vuelo)).isTrue();
+        usarHora(AHORA.plusMinutes(61));
+        assertThat(service.estaEnPeriodoCheckin(vuelo)).isFalse();
+        usarHora(AHORA.minusHours(46));
+        assertThat(service.estaEnPeriodoCheckin(vuelo)).isTrue();
+        usarHora(AHORA.minusHours(46).minusMinutes(1));
+        assertThat(service.estaEnPeriodoCheckin(vuelo)).isFalse();
+    }
+
+    @Test
+    void checkin_rechazaUnVueloCanceladoPorTracking() {
+        Vuelo vuelo = vuelo(10L, AHORA.plusHours(5));
+        cancelar(vuelo);
+
+        assertThatThrownBy(() -> service.realizarCheckin(
+                new CheckinPasajeroDto[] {new CheckinPasajeroDto("Ana", "Soto")}, reserva, vuelo))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("cancelado");
+    }
+
+    @Test
+    void buscarVuelo_saltaElVueloCanceladoSiHayOtroHabilitado() {
+        Vuelo cancelado = vuelo(10L, AHORA.plusHours(5));
+        Vuelo siguiente = vuelo(11L, AHORA.plusHours(9));
+        cancelar(cancelado);
+
+        assertThat(service.buscarVueloEnPeriodoCheckin(reserva)).isSameAs(siguiente);
+    }
+
+    @Test
+    void buscarVuelo_siTodosEstanCanceladosDevuelveElPrimeroParaInformarElMotivo() {
+        Vuelo cancelado = vuelo(10L, AHORA.plusHours(5));
+        cancelar(cancelado);
+
+        assertThat(service.buscarVueloEnPeriodoCheckin(reserva)).isSameAs(cancelado);
+    }
+
+    @Test
     void listarPasajeros_sinBoletosDevuelveListaVacia() {
         assertThat(service.listarPasajeros(reserva)).isEmpty();
     }
 
     // Agrega un vuelo con un boleto para Ana y otro para Luis
-    private void vuelo(Long id, LocalDateTime salida) {
-        Vuelo vuelo = Vuelo.builder().id(id).salidaProgramada(salida).build();
+    private Vuelo vuelo(Long id, LocalDateTime salida) {
+        Vuelo vuelo = Vuelo.builder().id(id).salidaProgramada(salida).estado(EstadoVuelo.PROGRAMADO).build();
         for (Pasajero pasajero : List.of(ana, luis)) {
             boletos.add(Boleto.builder()
                     .id(boletos.size() + 100L)
@@ -121,6 +182,17 @@ class CheckinServiceTest {
                     .vueloId(vuelo)
                     .build());
         }
+        return vuelo;
+    }
+
+    private void usarHora(LocalDateTime horaChile) {
+        ReflectionTestUtils.setField(service, "clock",
+                Clock.fixed(horaChile.atZone(SANTIAGO).toInstant(), java.time.ZoneOffset.UTC));
+    }
+
+    private void cancelar(Vuelo vuelo) {
+        lenient().when(estadosTracking.estadosDeVuelos(List.of(vuelo.getId())))
+                .thenReturn(Map.of(vuelo.getId(), new EstadoOperacional(EstadoVuelo.CANCELADO, 0, AHORA)));
     }
 
     private void hacerCheckin(Boleto boleto) {

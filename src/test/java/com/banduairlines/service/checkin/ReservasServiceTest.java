@@ -3,6 +3,7 @@ package com.banduairlines.service.checkin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +39,7 @@ class ReservasServiceTest {
     @Mock private BoletoRepository boletoRepository;
     @Mock private TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
     @Mock private UsuarioActual usuarioActual;
+    @Mock private CheckinService checkinService;
 
     private ReservasService service;
     private final Reserva reserva = Reserva.builder()
@@ -49,7 +51,11 @@ class ReservasServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReservasService(reservaRepository, boletoRepository, tarjetaEmbarqueRepository, usuarioActual);
+        service = new ReservasService(reservaRepository, boletoRepository, tarjetaEmbarqueRepository, usuarioActual, checkinService);
+        lenient().when(checkinService.estaEnPeriodoCheckin(any())).thenAnswer(llamada -> {
+            LocalDateTime salida = llamada.<Vuelo>getArgument(0).getSalidaProgramada();
+            return salida.isBefore(LocalDateTime.now().plusHours(48));
+        });
         when(usuarioActual.exigirId()).thenReturn(USUARIO_ID);
         when(reservaRepository.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(reserva));
     }
@@ -86,6 +92,14 @@ class ReservasServiceTest {
         reserva.setEstado(estado);
         // Tampoco aparece REALIZADO si alcanzó a hacer el check-in antes de cancelar
         lenient().when(tarjetaEmbarqueRepository.existsByBoleto_Reserva_IdAndBoleto_VueloId(1L, vuelo)).thenReturn(true);
+
+        assertThat(estadoCheckin()).isEqualTo("NO_DISPONIBLE");
+    }
+
+    @Test
+    void checkin_siTrackingCanceloElVueloNoEstaDisponible() {
+        Vuelo vuelo = reservaConVuelo(LocalDateTime.now().plusHours(5));
+        when(checkinService.estaCancelado(vuelo)).thenReturn(true);
 
         assertThat(estadoCheckin()).isEqualTo("NO_DISPONIBLE");
     }

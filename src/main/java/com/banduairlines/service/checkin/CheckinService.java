@@ -5,17 +5,22 @@ import com.banduairlines.dto.checkin.PasajeroCheckinResponse;
 import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.*;
 import com.banduairlines.model.enums.EstadoReserva;
+import com.banduairlines.model.enums.EstadoVuelo;
 import com.banduairlines.model.enums.TipoPasajero;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.PasajeroRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
+import com.banduairlines.service.tracking.EstadoOperacional;
+import com.banduairlines.service.tracking.EstadoOperacionalConsulta;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,21 +38,23 @@ public class CheckinService {
     private final ReservaRepository reservaRepository;
     private final PasajeroRepository pasajeroRepository;
     private final TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
+    private final EstadoOperacionalConsulta estadosTracking;
     private final Clock clock;
     private final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Autowired
-    public CheckinService(BoletoRepository boletoRepository, ReservaRepository reservaRepository, PasajeroRepository pasajeroRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository) {
-        this(boletoRepository, reservaRepository, pasajeroRepository, tarjetaEmbarqueRepository, Clock.systemDefaultZone());
+    public CheckinService(BoletoRepository boletoRepository, ReservaRepository reservaRepository, PasajeroRepository pasajeroRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, EstadoOperacionalConsulta estadosTracking) {
+        this(boletoRepository, reservaRepository, pasajeroRepository, tarjetaEmbarqueRepository, estadosTracking, Clock.systemDefaultZone());
     }
 
     // Solo para tests: permite fijar la hora actual
-    CheckinService(BoletoRepository boletoRepository, ReservaRepository reservaRepository, PasajeroRepository pasajeroRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, Clock clock) {
+    CheckinService(BoletoRepository boletoRepository, ReservaRepository reservaRepository, PasajeroRepository pasajeroRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, EstadoOperacionalConsulta estadosTracking, Clock clock) {
         this.boletoRepository = boletoRepository;
         this.reservaRepository = reservaRepository;
         this.pasajeroRepository = pasajeroRepository;
         this.tarjetaEmbarqueRepository = tarjetaEmbarqueRepository;
+        this.estadosTracking = estadosTracking;
         this.clock = clock;
     }
 
@@ -59,6 +66,9 @@ public class CheckinService {
 
         if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
             throw new ReglaNegocioException("Solo se puede hacer check-in de una reserva confirmada");
+        }
+        if (estaCancelado(vuelo)) {
+            throw new ReglaNegocioException("No se puede hacer check-in: el vuelo fue cancelado");
         }
         if (!estaEnPeriodoCheckin(vuelo)) {
             throw new ReglaNegocioException("El vuelo no está en periodo de check-in");
@@ -107,11 +117,15 @@ public class CheckinService {
 
     @Transactional(readOnly = true)
     public Vuelo buscarVueloEnPeriodoCheckin(Reserva reserva) {
-        return obtenerVuelosOrdenados(reserva).stream()
+        List<Vuelo> pendientes = obtenerVuelosOrdenados(reserva).stream()
                 .filter(this::estaEnPeriodoCheckin)
                 .filter(v -> !tieneCheckin(reserva, v))
+                .toList();
+        // Si todos están cancelados se devuelve el primero, para que realizarCheckin informe el motivo
+        return pendientes.stream()
+                .filter(v -> !estaCancelado(v))
                 .findFirst()
-                .orElse(null);
+                .orElse(pendientes.isEmpty() ? null : pendientes.get(0));
     }
 
     private Vuelo buscarVueloParaListar(Reserva reserva) {
@@ -119,10 +133,10 @@ public class CheckinService {
         if (habilitado != null) {
             return habilitado;
         }
-        LocalDateTime ahora = LocalDateTime.now(clock);
+        Instant ahora = clock.instant();
         List<Vuelo> vuelos = obtenerVuelosOrdenados(reserva);
         return vuelos.stream()
-                .filter(vuelo -> vuelo.getSalidaProgramada().isAfter(ahora))
+                .filter(vuelo -> salida(vuelo).isAfter(ahora))
                 .findFirst()
                 .orElse(vuelos.isEmpty() ? null : vuelos.get(vuelos.size() - 1));
     }
@@ -132,10 +146,21 @@ public class CheckinService {
     }
 
     // Desde 48 horas hasta 1 hora antes, ambos límites incluidos
-    private boolean estaEnPeriodoCheckin(Vuelo vuelo) {
-        LocalDateTime ahora = LocalDateTime.now(clock);
-        LocalDateTime salida = vuelo.getSalidaProgramada();
-        return !ahora.isBefore(salida.minusHours(48)) && !ahora.isAfter(salida.minusHours(1));
+    boolean estaEnPeriodoCheckin(Vuelo vuelo) {
+        Instant ahora = clock.instant();
+        Instant salida = salida(vuelo);
+        return !ahora.isBefore(salida.minus(Duration.ofHours(48))) && !ahora.isAfter(salida.minus(Duration.ofHours(1)));
+    }
+
+    // La salida se guarda en la hora local del aeropuerto de origen y el servidor corre en UTC
+    private static Instant salida(Vuelo vuelo) {
+        return CancelacionService.salidaLocal(vuelo).toInstant();
+    }
+
+    // Tracking no actualiza Vuelo.estado: solo se usa si el vuelo todavía no tiene seguimiento
+    boolean estaCancelado(Vuelo vuelo) {
+        EstadoOperacional seguimiento = estadosTracking.estadosDeVuelos(List.of(vuelo.getId())).get(vuelo.getId());
+        return (seguimiento != null ? seguimiento.estado() : vuelo.getEstado()) == EstadoVuelo.CANCELADO;
     }
 
     private List<Boleto> obtenerBoletos(CheckinPasajeroDto[] cpds, Reserva reserva, Vuelo vuelo) {
