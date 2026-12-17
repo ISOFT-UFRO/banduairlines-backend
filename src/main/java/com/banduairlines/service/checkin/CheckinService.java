@@ -148,4 +148,15 @@ public class CheckinService {
                 .sorted(Comparator.comparing(Vuelo::getSalidaProgramada))
                 .toList();
     }
+
+    /** Devuelve la reserva solo si el usuario autenticado es su titular; si no, null. */
+    @Transactional(readOnly = true)
+    public Reserva obtenerReservaDeUsuario(String pnr, String email) {
+        Reserva reserva = obtenerReserva(pnr);
+        if (reserva == null || reserva.getUsuario() == null
+                || !reserva.getUsuario().getEmail().equalsIgnoreCase(email)) {
+            return null;
+        }
+        return reserva;
+    }
 }
