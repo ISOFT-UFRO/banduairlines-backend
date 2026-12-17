@@ -3,6 +3,7 @@ package com.banduairlines.service.checkin;
 import com.banduairlines.dto.checkin.CheckinPasajeroDto;
 import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.*;
+import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.model.enums.TipoPasajero;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.PasajeroRepository;
@@ -54,6 +55,9 @@ public class CheckinService {
             throw new ReglaNegocioException("Debe indicar al menos un pasajero");
         }
 
+        if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
+            throw new ReglaNegocioException("Solo se puede hacer check-in de una reserva confirmada");
+        }
         if (!estaEnPeriodoCheckin(vuelo)) {
             throw new ReglaNegocioException("El vuelo no está en periodo de check-in");
         }
