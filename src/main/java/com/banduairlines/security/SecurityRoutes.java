@@ -12,6 +12,7 @@ public final class SecurityRoutes {
                         "/actuator/health",
                         "/actuator/health/**",
                         API + "/checkin/invitado/**",
+                        API + "/busqueda/cotizar", // BÚSQUEDA: un invitado puede ver el desglose del precio
                         API + "/auth/**", // CUENTA: login y registro
                         API + "/pagos/notificaciones",
                         API + "/pagos/retorno",
@@ -66,7 +67,10 @@ public final class SecurityRoutes {
         };
 
         public static final String[] SOLO_ADMIN = {
-                        API + "/admin/**"
+                        API + "/admin/**",
+                        // BÚSQUEDA: programar y modificar vuelos (los GET de /busqueda/** siguen públicos)
+                        API + "/busqueda/vuelos",
+                        API + "/busqueda/vuelos/*"
         };
 
         public static final String[] PAGOS_API = {
