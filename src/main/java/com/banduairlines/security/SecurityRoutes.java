@@ -16,6 +16,9 @@ public final class SecurityRoutes {
                         API + "/pagos/notificaciones",
                         API + "/pagos/retorno",
                         API + "/pagos/reembolsos/notificaciones",
+                        API + "/pagos/boletas/consulta",
+                        API + "/internas/pagos",
+                        API + "/internas/reservas/*/resultado-pago",
                         API + "/reservas/*/servicios",
                         API + "/reservas/*/promocion",
                         API + "/reservas/*/pago",
@@ -32,7 +35,10 @@ public final class SecurityRoutes {
                         "/swagger-ui/**",
                         "/swagger-ui.html",
                         API + "/reservas/*",
-                        API + "/reservas/*/tramos/*/asientos"
+                        API + "/reservas/*/tramos/*/asientos",
+                        API + "/pagos/*",
+                        API + "/pagos/reservas/*/boleta",
+                        API + "/pagos/boletas/*/pdf"
         };
 
         public static final String[] AUTH_PUBLICAS_POST = {
