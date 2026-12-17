@@ -7,6 +7,7 @@ import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.Vuelo;
 import com.banduairlines.service.checkin.CheckinService;
+import com.banduairlines.security.UsuarioActual;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,16 +15,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.security.Principal;
-
 
 @RequestMapping("/api/v1/checkin")
 @RestController
 public class CheckinController {
     private final CheckinService checkinService;
+    private final UsuarioActual usuarioActual;
 
-    public CheckinController(CheckinService checkinService) {
+    public CheckinController(CheckinService checkinService, UsuarioActual usuarioActual) {
         this.checkinService = checkinService;
+        this.usuarioActual = usuarioActual;
     }
 
     @PostMapping("/invitado/checkin")
@@ -45,8 +46,8 @@ public class CheckinController {
     }
 
     @PostMapping("/usuario/checkin")
-    public ResponseEntity<?> checkinRegistrado(@RequestBody CheckinRegistradoDTO cr, Principal principal) {
-        Reserva reserva = checkinService.obtenerReservaDeUsuario(cr.pnr(), principal.getName());
+    public ResponseEntity<?> checkinRegistrado(@RequestBody CheckinRegistradoDTO cr) {
+        Reserva reserva = checkinService.obtenerReservaDeUsuario(cr.pnr(), usuarioActual.exigirId());
 
         if (reserva == null) {
             throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
