@@ -17,6 +17,7 @@ import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Pasajero;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.Vuelo;
+import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
@@ -109,11 +110,15 @@ public class ReservasService {
     }
 
     private String calcularEstadoCheckin(Reserva reserva) {
+        // Misma regla que CheckinService: una reserva cancelada o sin pagar no puede hacer check-in
+        if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
+            return CHECKIN_NO_DISPONIBLE;
+        }
         Vuelo vuelo = buscarVueloEnPeriodoCheckin(reserva);
         if (vuelo == null) {
             return CHECKIN_NO_DISPONIBLE;
         }
-        return calcularTramoTieneCheckin(vuelo) ? CHECKIN_REALIZADO : CHECKIN_DISPONIBLE;
+        return calcularTramoTieneCheckin(reserva, vuelo) ? CHECKIN_REALIZADO : CHECKIN_DISPONIBLE;
     }
     
     @Transactional
@@ -124,8 +129,8 @@ public class ReservasService {
                 .orElse(null);
     }
 
-    public boolean calcularTramoTieneCheckin(Vuelo vuelo) {
-        return !tarjetaEmbarqueRepository.findByBoletoVueloId(vuelo).isEmpty();
+    public boolean calcularTramoTieneCheckin(Reserva reserva, Vuelo vuelo) {
+        return tarjetaEmbarqueRepository.existsByBoleto_Reserva_IdAndBoleto_VueloId(reserva.getId(), vuelo);
     }
 
     private List<Vuelo> obtenerVuelosOrdenados(Reserva reserva) {

@@ -1,6 +1,7 @@
 package com.banduairlines.service.checkin;
 
 import com.banduairlines.dto.checkin.CheckinPasajeroDto;
+import com.banduairlines.dto.checkin.PasajeroCheckinResponse;
 import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.*;
 import com.banduairlines.model.enums.EstadoReserva;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -72,6 +74,26 @@ public class CheckinService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public List<PasajeroCheckinResponse> listarPasajeros(Reserva reserva) {
+        Vuelo vuelo = buscarVueloParaListar(reserva);
+        if (vuelo == null) {
+            return List.of();
+        }
+
+        Set<Long> boletosConCheckin = tarjetaEmbarqueRepository.findByBoletoReserva(reserva).stream()
+                .map(TarjetaEmbarque::getBoletoId)
+                .collect(Collectors.toSet());
+
+        return boletoRepository.findByReserva_IdOrderByOrdenTramoAscIdAsc(reserva.getId()).stream()
+                .filter(boleto -> boleto.getVueloId().getId().equals(vuelo.getId()))
+                .map(boleto -> new PasajeroCheckinResponse(
+                        boleto.getPasajeroId().getNombre(),
+                        boleto.getPasajeroId().getApellido(),
+                        boletosConCheckin.contains(boleto.getId())))
+                .toList();
+    }
+
     public boolean verificarApellidos(Reserva reserva, String apellidos) {
         List<Pasajero> pasajeros = pasajeroRepository.findByReservaId(reserva.getId());
         return pasajeros.stream()
@@ -90,6 +112,19 @@ public class CheckinService {
                 .filter(v -> !tieneCheckin(reserva, v))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private Vuelo buscarVueloParaListar(Reserva reserva) {
+        Vuelo habilitado = buscarVueloEnPeriodoCheckin(reserva);
+        if (habilitado != null) {
+            return habilitado;
+        }
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        List<Vuelo> vuelos = obtenerVuelosOrdenados(reserva);
+        return vuelos.stream()
+                .filter(vuelo -> vuelo.getSalidaProgramada().isAfter(ahora))
+                .findFirst()
+                .orElse(vuelos.isEmpty() ? null : vuelos.get(vuelos.size() - 1));
     }
 
     public boolean tieneCheckin(Reserva reserva, Vuelo vuelo) {
@@ -153,7 +188,6 @@ public class CheckinService {
                 .toList();
     }
 
-    /** Devuelve la reserva solo si existe y pertenece al usuario autenticado; si no, null. */
     @Transactional(readOnly = true)
     public Reserva obtenerReservaDeUsuario(String pnr, Long idUsuario) {
         return reservaRepository.findByCodigoReservaAndUsuario_Id(pnr, idUsuario).orElse(null);
