@@ -92,6 +92,7 @@ public class ModificacionService {
         exigirPasajerosSinRepetir(modificacion.pasajeros());
 
         ReservaVuelo proximo = reservaRepository.findByUsuarioId(usuarioId).stream()
+                .filter(reserva -> reserva.getEstado() == EstadoReserva.CONFIRMADA)
                 .map(reserva -> {
                     Vuelo vuelo = checkinService.buscarVueloEnPeriodoCheckin(reserva);
                     return vuelo != null ? new ReservaVuelo(reserva, vuelo) : null;
@@ -113,6 +114,9 @@ public class ModificacionService {
                         "No hay reservas registradas bajo estos datos"));
         if (usuarioId != null && !perteneceAlUsuario(reserva, usuarioId)) {
             throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
+        }
+        if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
+            throw new ReglaNegocioException("Solo se puede cambiar el asiento de una reserva confirmada");
         }
 
         List<Boleto> boletos = boletoRepository.findByReserva_IdOrderByOrdenTramoAscIdAsc(reserva.getId());
