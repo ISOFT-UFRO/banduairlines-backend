@@ -1,6 +1,7 @@
 package com.banduairlines.controller.checkin;
 
 import com.banduairlines.dto.checkin.CheckinNoRegistradoDto;
+import com.banduairlines.dto.checkin.CheckinRegistradoDTO;
 import com.banduairlines.exception.RecursoNoEncontradoException;
 import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.Reserva;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
 
 
 @RequestMapping("/api/v1/checkin")
@@ -38,8 +41,25 @@ public class CheckinController {
             checkinService.realizarCheckin(cnr.pasajeros(),reserva,vuelo);
             return new ResponseEntity<>(HttpStatus.CREATED);
         }
-        System.out.println("!/!/ not found");
         throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
     }
-    
+
+    @PostMapping("/usuario/checkin")
+    public ResponseEntity<?> checkinRegistrado(@RequestBody CheckinRegistradoDTO cr, Principal principal) {
+        Reserva reserva = checkinService.obtenerReservaDeUsuario(cr.pnr(), principal.getName());
+
+        if (reserva == null) {
+            throw new RecursoNoEncontradoException("No hay reservas registradas bajo estos datos");
+        }
+
+        Vuelo vuelo = checkinService.buscarVueloEnPeriodoCheckin(reserva);
+
+        if (vuelo == null) {
+            throw new ReglaNegocioException("Fuera del periodo de Check-In, intente más tarde");
+        }
+
+        checkinService.realizarCheckin(cr.pasajeros(), reserva, vuelo);
+
+        return new ResponseEntity<>(HttpStatus.CREATED);
+    }
 }
