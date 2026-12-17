@@ -149,14 +149,9 @@ public class CheckinService {
                 .toList();
     }
 
-    /** Devuelve la reserva solo si el usuario autenticado es su titular; si no, null. */
+    /** Devuelve la reserva solo si existe y pertenece al usuario autenticado; si no, null. */
     @Transactional(readOnly = true)
-    public Reserva obtenerReservaDeUsuario(String pnr, String email) {
-        Reserva reserva = obtenerReserva(pnr);
-        if (reserva == null || reserva.getUsuario() == null
-                || !reserva.getUsuario().getEmail().equalsIgnoreCase(email)) {
-            return null;
-        }
-        return reserva;
+    public Reserva obtenerReservaDeUsuario(String pnr, Long idUsuario) {
+        return reservaRepository.findByCodigoReservaAndUsuario_Id(pnr, idUsuario).orElse(null);
     }
 }
