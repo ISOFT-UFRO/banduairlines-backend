@@ -16,12 +16,11 @@ import com.banduairlines.dto.checkin.PeticionReservaResponse;
 import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Pasajero;
 import com.banduairlines.model.Reserva;
-import com.banduairlines.model.Usuario;
 import com.banduairlines.model.Vuelo;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
-import com.banduairlines.repository.UsuarioRepository;
+import com.banduairlines.security.UsuarioActual;
 
 @Service
 public class ReservasService {
@@ -35,33 +34,27 @@ public class ReservasService {
 
     private ReservaRepository reservaRepository;
     private BoletoRepository boletoRepository;
-    private UsuarioRepository usuarioRepository;
     private TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
+    private UsuarioActual usuarioActual;
 
-    public ReservasService(ReservaRepository reservaRepository, BoletoRepository boletoRepository, UsuarioRepository usuarioRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository) {
+    public ReservasService(ReservaRepository reservaRepository, BoletoRepository boletoRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, UsuarioActual usuarioActual) {
         this.reservaRepository = reservaRepository;
         this.boletoRepository = boletoRepository;
-        this.usuarioRepository = usuarioRepository;
         this.tarjetaEmbarqueRepository = tarjetaEmbarqueRepository;
+        this.usuarioActual = usuarioActual;
     }
 
-    // USUARIO REGISTRADO
+    // USUARIO REGISTRADO: el id sale del token, no de la URL
     @Transactional(readOnly = true)
-    public Optional<List<PeticionReservaResponse>> getReservasUsuarioRegistrado(Long id){
+    public List<PeticionReservaResponse> getReservasUsuarioRegistrado(){
+        Long id = usuarioActual.exigirId();
 
-        Optional<Usuario> usuarioOpt = usuarioRepository.findById(id);
-        if (usuarioOpt.isEmpty()){
-            return Optional.empty(); //Error 404
-        }
-
-        List<PeticionReservaResponse> reservas = reservaRepository.findByUsuarioId(id).stream()
+        return reservaRepository.findByUsuarioId(id).stream()
             .map(this::toResponse)
             .flatMap(Optional::stream)
             .sorted(Comparator.comparing(PeticionReservaResponse::fechaSalida)
                 .thenComparing(PeticionReservaResponse::horaSalida))
             .toList();
-
-        return Optional.of(reservas);
     }
 
 
