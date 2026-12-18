@@ -8,6 +8,7 @@ import com.banduairlines.dto.busqueda.TramoVueloResponse;
 import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.Aeropuerto;
 import com.banduairlines.model.Avion;
+import com.banduairlines.model.CapacidadCabinaVuelo;
 import com.banduairlines.model.Ruta;
 import com.banduairlines.model.TarifaVuelo;
 import com.banduairlines.model.Vuelo;
@@ -18,6 +19,7 @@ import com.banduairlines.model.enums.EstadoVuelo;
 import com.banduairlines.repository.AsientoRepository;
 import com.banduairlines.repository.AvionRepository;
 import com.banduairlines.repository.BoletoRepository;
+import com.banduairlines.repository.CapacidadCabinaVueloRepository;
 import com.banduairlines.repository.DisponibilidadBusquedaRepository;
 import com.banduairlines.repository.RutaRepository;
 import com.banduairlines.repository.TarifaVueloRepository;
@@ -62,6 +64,7 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
     private final RutaRepository rutaRepository;
     private final AvionRepository avionRepository;
     private final DisponibilidadBusquedaRepository disponibilidadRepository;
+    private final CapacidadCabinaVueloRepository capacidadCabinaVueloRepository;
     private final Clock clock;
 
     public BusquedaVueloServiceImpl(
@@ -72,6 +75,7 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
             RutaRepository rutaRepository,
             AvionRepository avionRepository,
             DisponibilidadBusquedaRepository disponibilidadRepository,
+            CapacidadCabinaVueloRepository capacidadCabinaVueloRepository,
             Clock clock
     ) {
         this.vueloRepository = vueloRepository;
@@ -81,6 +85,7 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
         this.rutaRepository = rutaRepository;
         this.avionRepository = avionRepository;
         this.disponibilidadRepository = disponibilidadRepository;
+        this.capacidadCabinaVueloRepository = capacidadCabinaVueloRepository;
         this.clock = clock;
     }
 
@@ -189,12 +194,17 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
 
         List<ClaseCabinaDisponibilidadResponse> respuesta = new ArrayList<>();
         Long aeronaveId = vuelo.getAeronave().getId();
+        // RF-10: si el vuelo tiene cabinas configuradas manda esa capacidad; si no, los asientos de la aeronave.
+        Map<ClaseCabina, Integer> capacidadesVuelo = capacidadCabinaVueloRepository.findByVueloId(vueloId).stream()
+                .collect(Collectors.toMap(CapacidadCabinaVuelo::getClaseCabina, CapacidadCabinaVuelo::getCapacidad));
 
         for (Map.Entry<ClaseCabina, List<TarifaVuelo>> entry : tarifasPorCabina.entrySet()) {
             ClaseCabina cabina = entry.getKey();
             List<TarifaVuelo> tarifasCabina = entry.getValue();
 
-            int capacidadTotal = (int) asientoRepository.contarPorAeronaveYClaseCabina(aeronaveId, cabina);
+            int capacidadTotal = capacidadesVuelo.isEmpty()
+                    ? (int) asientoRepository.contarPorAeronaveYClaseCabina(aeronaveId, cabina)
+                    : capacidadesVuelo.getOrDefault(cabina, 0);
             int ocupados = Math.toIntExact(disponibilidadRepository.contarPlazasOcupadas(
                     vueloId, cabina, LocalDateTime.now(clock)));
 
