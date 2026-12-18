@@ -1,12 +1,10 @@
 package com.banduairlines.service.checkin;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +13,12 @@ import com.banduairlines.dto.checkin.ItinerarioDTO;
 import com.banduairlines.exception.RecursoNoEncontradoException;
 import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Reserva;
-import com.banduairlines.model.SeguimientoVuelo;
 import com.banduairlines.model.Vuelo;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.ReservaRepository;
-import com.banduairlines.repository.SeguimientoVueloRepository;
 import com.banduairlines.security.UsuarioActual;
+import com.banduairlines.service.tracking.EstadoOperacional;
+import com.banduairlines.service.tracking.EstadoOperacionalConsulta;
 
 @Service
 public class CheckinItinerarioService {
@@ -29,24 +27,21 @@ public class CheckinItinerarioService {
 
     private final ReservaRepository reservaRepository;
     private final BoletoRepository boletoRepository;
-    private final SeguimientoVueloRepository seguimientoRepository;
+    private final EstadoOperacionalConsulta estadosTracking;
     private final CheckinService checkinService;
     private final UsuarioActual usuarioActual;
-    private final Clock clock;
 
     public CheckinItinerarioService(
             ReservaRepository reservaRepository,
             BoletoRepository boletoRepository,
-            SeguimientoVueloRepository seguimientoRepository,
+            EstadoOperacionalConsulta estadosTracking,
             CheckinService checkinService,
-            UsuarioActual usuarioActual,
-            Clock clock) {
+            UsuarioActual usuarioActual) {
         this.reservaRepository = reservaRepository;
         this.boletoRepository = boletoRepository;
-        this.seguimientoRepository = seguimientoRepository;
+        this.estadosTracking = estadosTracking;
         this.checkinService = checkinService;
         this.usuarioActual = usuarioActual;
-        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -63,66 +58,44 @@ public class CheckinItinerarioService {
             vuelosPorId.putIfAbsent(vuelo.getId(), vuelo);
         }
 
-        if (vuelosPorId.isEmpty()) {
-            return List.of();
-        }
-
-        Map<Long, Integer> retrasosPorVuelo = seguimientoRepository
-                .findByVueloIdInOrderBySalidaProgramadaAsc(vuelosPorId.keySet())
-                .stream()
-                .collect(Collectors.toMap(
-                        SeguimientoVuelo::getVueloId,
-                        SeguimientoVuelo::retrasoVigente));
-
-        return vuelosPorId.values().stream()
-                .map(vuelo -> mapearVuelo(vuelo, retrasosPorVuelo))
-                .toList();
+        return mapearVuelos(vuelosPorId.values());
     }
 
+    // Incluye los vuelos que ya salieron, para poder mostrar "En vuelo" y "Aterrizado"
     @Transactional(readOnly = true)
     public List<ItinerarioDTO> consultarItinerarioUsuarioActual() {
         Long usuarioId = usuarioActual.exigirId();
-        List<Reserva> reservas = reservaRepository.findByUsuarioId(usuarioId);
-        if (reservas.isEmpty()) {
-            return List.of();
-        }
 
-        LocalDateTime ahora = LocalDateTime.now(clock);
-        Map<Long, Vuelo> vuelosFuturos = new LinkedHashMap<>();
-
-        for (Reserva reserva : reservas) {
+        Map<Long, Vuelo> vuelosPorId = new LinkedHashMap<>();
+        for (Reserva reserva : reservaRepository.findByUsuarioId(usuarioId)) {
             for (Boleto boleto : boletoRepository.findByReserva(reserva)) {
                 Vuelo vuelo = boleto.getVueloId();
-                if (vuelo.getSalidaProgramada().isAfter(ahora)) {
-                    vuelosFuturos.putIfAbsent(vuelo.getId(), vuelo);
-                }
+                vuelosPorId.putIfAbsent(vuelo.getId(), vuelo);
             }
         }
 
-        if (vuelosFuturos.isEmpty()) {
-            return List.of();
-        }
-
-        Map<Long, Integer> retrasosPorVuelo = seguimientoRepository
-                .findByVueloIdInOrderBySalidaProgramadaAsc(vuelosFuturos.keySet())
-                .stream()
-                .collect(Collectors.toMap(
-                        SeguimientoVuelo::getVueloId,
-                        SeguimientoVuelo::retrasoVigente));
-
-        return vuelosFuturos.values().stream()
+        return mapearVuelos(vuelosPorId.values().stream()
                 .sorted(Comparator.comparing(Vuelo::getSalidaProgramada))
-                .map(vuelo -> mapearVuelo(vuelo, retrasosPorVuelo))
+                .toList());
+    }
+
+    private List<ItinerarioDTO> mapearVuelos(Collection<Vuelo> vuelos) {
+        Map<Long, EstadoOperacional> estados = estadosTracking.estadosDeVuelos(
+                vuelos.stream().map(Vuelo::getId).toList());
+
+        return vuelos.stream()
+                .map(vuelo -> mapearVuelo(vuelo, estados.get(vuelo.getId())))
                 .toList();
     }
 
-    private ItinerarioDTO mapearVuelo(Vuelo vuelo, Map<Long, Integer> retrasosPorVuelo) {
+    // Tracking no actualiza Vuelo.estado: solo se usa si el vuelo todavía no tiene seguimiento (seguimiento null)
+    private ItinerarioDTO mapearVuelo(Vuelo vuelo, EstadoOperacional seguimiento) {
         return new ItinerarioDTO(
                 vuelo.getCodigoVuelo(),
                 vuelo.getSalidaProgramada(),
                 vuelo.getLlegadaProgramada(),
-                vuelo.getEstado(),
-                retrasosPorVuelo.getOrDefault(vuelo.getId(), 0),
+                seguimiento != null ? seguimiento.estado() : vuelo.getEstado(),
+                seguimiento != null ? seguimiento.retrasoMinutos() : 0,
                 new ItinerarioDTO.TramoDTO(
                         vuelo.getRuta().getOrigen().getCodigoIata(),
                         vuelo.getRuta().getDestino().getCodigoIata()));

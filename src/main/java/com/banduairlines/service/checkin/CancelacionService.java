@@ -341,7 +341,7 @@ public class CancelacionService {
 
 
 
-    private static ZonedDateTime salidaLocal(Vuelo vuelo) {
+    static ZonedDateTime salidaLocal(Vuelo vuelo) {
         if (vuelo == null || vuelo.getSalidaProgramada() == null) {
             return null;
         }

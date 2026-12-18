@@ -1,6 +1,5 @@
 package com.banduairlines.service.checkin;
 
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -17,6 +16,7 @@ import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Pasajero;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.Vuelo;
+import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.repository.TarjetaEmbarqueRepository;
@@ -36,12 +36,14 @@ public class ReservasService {
     private BoletoRepository boletoRepository;
     private TarjetaEmbarqueRepository tarjetaEmbarqueRepository;
     private UsuarioActual usuarioActual;
+    private CheckinService checkinService;
 
-    public ReservasService(ReservaRepository reservaRepository, BoletoRepository boletoRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, UsuarioActual usuarioActual) {
+    public ReservasService(ReservaRepository reservaRepository, BoletoRepository boletoRepository, TarjetaEmbarqueRepository tarjetaEmbarqueRepository, UsuarioActual usuarioActual, CheckinService checkinService) {
         this.reservaRepository = reservaRepository;
         this.boletoRepository = boletoRepository;
         this.tarjetaEmbarqueRepository = tarjetaEmbarqueRepository;
         this.usuarioActual = usuarioActual;
+        this.checkinService = checkinService;
     }
 
     // USUARIO REGISTRADO: el id sale del token, no de la URL
@@ -109,23 +111,29 @@ public class ReservasService {
     }
 
     private String calcularEstadoCheckin(Reserva reserva) {
+        // Misma regla que CheckinService: una reserva cancelada o sin pagar no puede hacer check-in
+        if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
+            return CHECKIN_NO_DISPONIBLE;
+        }
         Vuelo vuelo = buscarVueloEnPeriodoCheckin(reserva);
         if (vuelo == null) {
             return CHECKIN_NO_DISPONIBLE;
         }
-        return calcularTramoTieneCheckin(vuelo) ? CHECKIN_REALIZADO : CHECKIN_DISPONIBLE;
+        return calcularTramoTieneCheckin(reserva, vuelo) ? CHECKIN_REALIZADO : CHECKIN_DISPONIBLE;
     }
     
     @Transactional
     public Vuelo buscarVueloEnPeriodoCheckin(Reserva reserva) {
         List<Vuelo> vuelos = obtenerVuelosOrdenados(reserva);
-        return vuelos.stream().filter((e)->LocalDateTime.now().isBefore(e.getSalidaProgramada().minusHours(1)))
-                .filter((e)->LocalDateTime.now().isAfter(e.getSalidaProgramada().minusHours(48))).findFirst()
+        return vuelos.stream()
+                .filter(checkinService::estaEnPeriodoCheckin)
+                .filter(vuelo -> !checkinService.estaCancelado(vuelo))
+                .findFirst()
                 .orElse(null);
     }
 
-    public boolean calcularTramoTieneCheckin(Vuelo vuelo) {
-        return !tarjetaEmbarqueRepository.findByBoletoVueloId(vuelo).isEmpty();
+    public boolean calcularTramoTieneCheckin(Reserva reserva, Vuelo vuelo) {
+        return tarjetaEmbarqueRepository.existsByBoleto_Reserva_IdAndBoleto_VueloId(reserva.getId(), vuelo);
     }
 
     private List<Vuelo> obtenerVuelosOrdenados(Reserva reserva) {

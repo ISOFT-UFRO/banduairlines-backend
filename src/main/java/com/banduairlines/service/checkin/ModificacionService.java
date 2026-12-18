@@ -44,8 +44,6 @@ import java.util.stream.Collectors;
 
 @Service
 public class ModificacionService {
-    private static final int HORAS_ANTES_CHECKIN = 48;
-    private static final int HORAS_ANTES_SALIDA = 1;
     private static final String ASIENTO_NO_DISPONIBLE = "ASIENTO_NO_DISPONIBLE";
 
     private final CheckinService checkinService;
@@ -126,7 +124,7 @@ public class ModificacionService {
         catalogoReservaRepository.bloquearVuelo(vuelo.getId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Vuelo", vuelo.getId()));
 
-        if (!estaEnVentanaDeModificacion(vuelo)) {
+        if (!checkinService.estaEnPeriodoCheckin(vuelo)) {
             throw new ReglaNegocioException("Debe faltar al menos una hora para la salida del vuelo");
         }
         if (checkinService.tieneCheckin(reserva, vuelo)) {
@@ -166,26 +164,15 @@ public class ModificacionService {
     }
 
     private Vuelo obtenerVueloVigente(List<Boleto> boletos) {
-        LocalDateTime ahora = LocalDateTime.now(clock);
         return boletos.stream()
                 .map(Boleto::getVueloId)
                 .collect(Collectors.toMap(Vuelo::getId, Function.identity(), (a, b) -> a))
                 .values().stream()
                 .sorted(Comparator.comparing(Vuelo::getSalidaProgramada))
-                .filter(v -> estaEnVentanaDeModificacion(v, ahora))
+                .filter(checkinService::estaEnPeriodoCheckin)
                 .findFirst()
                 .orElseThrow(() -> new ReglaNegocioException(
                         "Fuera del periodo habilitado para modificar asientos"));
-    }
-
-    private boolean estaEnVentanaDeModificacion(Vuelo vuelo) {
-        return estaEnVentanaDeModificacion(vuelo, LocalDateTime.now(clock));
-    }
-
-    private boolean estaEnVentanaDeModificacion(Vuelo vuelo, LocalDateTime ahora) {
-        LocalDateTime salida = vuelo.getSalidaProgramada();
-        return !ahora.isBefore(salida.minusHours(HORAS_ANTES_CHECKIN))
-                && !ahora.isAfter(salida.minusHours(HORAS_ANTES_SALIDA));
     }
 
     private void actualizarAsientos(List<PasajeroModificacionDto> pasajeros, Reserva reserva, List<Boleto> boletos,
