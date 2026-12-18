@@ -25,6 +25,7 @@ import com.banduairlines.repository.RutaRepository;
 import com.banduairlines.repository.TarifaVueloRepository;
 import com.banduairlines.repository.VueloRepository;
 import com.banduairlines.service.busqueda.BusquedaVueloService;
+import com.banduairlines.service.busqueda.ReglasConexion;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,12 +134,16 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
                     .map(Vuelo::getLlegadaProgramada)
                     .min(LocalDateTime::compareTo)
                     .orElse(inicioDia);
+            LocalDateTime ultimaLlegada = primerosTramos.stream()
+                    .map(Vuelo::getLlegadaProgramada)
+                    .max(LocalDateTime::compareTo)
+                    .orElse(finDia);
 
             List<Vuelo> segundosTramosCandidatos = vueloRepository.buscarSegundosTramosParaConexion(
                     origenNormalizado,
                     destinoNormalizado,
-                    primeraLlegada,
-                    null,
+                    primeraLlegada.plus(ReglasConexion.ESPERA_MINIMA),
+                    ultimaLlegada.plus(ReglasConexion.ESPERA_MAXIMA),
                     ESTADOS_DISPONIBLES
             );
 
@@ -155,7 +160,7 @@ public class BusquedaVueloServiceImpl implements BusquedaVueloService {
                             tramo2.getSalidaProgramada()
                     ).toMinutes();
 
-                    if (tramo2.getSalidaProgramada().isAfter(tramo1.getLlegadaProgramada())) {
+                    if (ReglasConexion.esEsperaValida(tramo1.getLlegadaProgramada(), tramo2.getSalidaProgramada())) {
                         alternativas.add(construirItinerarioConConexion(tramo1, tramo2, minutosEscala));
                     }
                 }

@@ -29,6 +29,7 @@ import com.banduairlines.repository.TarifaVueloRepository;
 import com.banduairlines.repository.VueloRepository;
 import com.banduairlines.service.busqueda.BusquedaVueloService;
 import com.banduairlines.service.busqueda.PasajerosBusquedaService;
+import com.banduairlines.service.busqueda.ReglasConexion;
 import com.banduairlines.service.busqueda.TarifasBusquedaService;
 
 import lombok.RequiredArgsConstructor;
@@ -135,7 +136,7 @@ public class TarifasBusquedaServiceImpl implements TarifasBusquedaService {
             Vuelo primero = vuelos.get(0);
             Vuelo segundo = vuelos.get(1);
             if (!primero.getRuta().getDestino().getId().equals(segundo.getRuta().getOrigen().getId())
-                    || !segundo.getSalidaProgramada().isAfter(primero.getLlegadaProgramada())) {
+                    || !ReglasConexion.esEsperaValida(primero.getLlegadaProgramada(), segundo.getSalidaProgramada())) {
                 throw new ReglaNegocioException("Los vuelos no forman una conexión válida en el orden indicado")
                         .conCodigo("ITINERARIO_INVALIDO");
             }
