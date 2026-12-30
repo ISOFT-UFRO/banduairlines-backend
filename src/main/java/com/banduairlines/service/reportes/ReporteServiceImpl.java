@@ -45,8 +45,8 @@ import com.banduairlines.model.enums.TipoPasajero;
 import com.banduairlines.repository.BoletoExtraRepository;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.PagoRepository;
+import com.banduairlines.repository.ReporteOperacionalRepository;
 import com.banduairlines.repository.ReservaRepository;
-import com.banduairlines.repository.VueloRepository;
 
 @Service 
 @Transactional(readOnly = true)
@@ -55,7 +55,7 @@ public class ReporteServiceImpl implements ReporteService{
     private final BoletoExtraRepository boletoExtraRepository;
     private final ReservaRepository reservaRepository;
     private final PagoRepository pagoRepository;
-    private final VueloRepository vueloRepository;
+    private final ReporteOperacionalRepository reporteOperacionalRepository;
     private static final Locale LOCALE_ES = Locale.forLanguageTag("es-CL");
     private final Clock clock;
 
@@ -64,13 +64,13 @@ public class ReporteServiceImpl implements ReporteService{
             BoletoExtraRepository boletoExtraRepository,
             ReservaRepository reservaRepository,
             PagoRepository pagoRepository,
-            VueloRepository vueloRepository,
+            ReporteOperacionalRepository reporteOperacionalRepository,
             Clock clock) {
                 this.boletoRepository = boletoRepository;
                 this.boletoExtraRepository = boletoExtraRepository;
                 this.reservaRepository = reservaRepository;
                 this.pagoRepository = pagoRepository;
-                this.vueloRepository = vueloRepository;
+                this.reporteOperacionalRepository = reporteOperacionalRepository;
                 this.clock = clock;
         }
 
@@ -128,12 +128,13 @@ public class ReporteServiceImpl implements ReporteService{
                 filtro.tipoPasajero(), filtro.packTarifarioId(),
                 filtro.claseCabina()));
 
-        /*long capacidad = valor(vueloRepository.contarCapacidadAsientosReportes(
-                inicio, finExclusivo,
-                filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                filtro.estadoReserva(), filtro.estadoPago(),
-                filtro.tipoPasajero(), filtro.packTarifarioId(),
-                filtro.claseCabina()));*/
+        long capacidad = valor(reporteOperacionalRepository.sumarCapacidadAsientosReportes(
+                inicio,
+                finExclusivo,
+                filtro.rutaId(),
+                filtro.origenIata(),
+                filtro.destinoIata(),
+                filtro.claseCabina() != null ? filtro.claseCabina().name() : null));
 
         List<RutaUtilizadaResponse> rutas = mapearRutas(
                 boletoRepository.rankingRutasReportes(
@@ -182,7 +183,6 @@ public class ReporteServiceImpl implements ReporteService{
                         filtro.tipoPasajero(), filtro.packTarifarioId(),
                         filtro.claseCabina()));
 
-        Long capacidad = (long) 0.0;
         return new EstadisticasComercialesResponse(
                 totalVentas,
                 ingresosTotales,
