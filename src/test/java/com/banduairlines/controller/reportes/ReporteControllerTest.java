@@ -1,8 +1,12 @@
 package com.banduairlines.controller.reportes;
 
+import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
+import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
+import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.service.reportes.ReporteGeneralService;
+import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +39,9 @@ class ReporteControllerTest {
     @Mock
     private ReporteGeneralService reporteGeneralService;
 
+    @Mock
+    private ReporteOperacionalService reporteOperacionalService;
+
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validador;
 
@@ -44,7 +51,10 @@ class ReporteControllerTest {
         validador.afterPropertiesSet();
 
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new ReporteController(reporteService, reporteGeneralService))
+                .standaloneSetup(new ReporteController(
+                        reporteService,
+                        reporteGeneralService,
+                        reporteOperacionalService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validador)
                 .build();
@@ -92,5 +102,56 @@ class ReporteControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(reporteGeneralService);
+    }
+
+    @Test
+    void obtenerOperacional_conFiltrosValidos_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2026, 5, 16);
+        LocalDate hasta = LocalDate.of(2026, 6, 16);
+        FiltroReporteOperacionalRequest filtro =
+                new FiltroReporteOperacionalRequest(desde, hasta, 3L, ClaseCabina.ECONOMY);
+
+        ReporteOperacionalResponse respuesta = new ReporteOperacionalResponse(
+                desde,
+                hasta,
+                3L,
+                "ECONOMY",
+                new ReporteOperacionalResponse.Kpis(
+                        new BigDecimal("89.2"),
+                        new BigDecimal("1.5"),
+                        new BigDecimal("84.6"),
+                        new BigDecimal("2.4"),
+                        494L,
+                        new BigDecimal("4.1"),
+                        14820L,
+                        new BigDecimal("8.7"),
+                        new ReporteOperacionalResponse.EstadoFlota(14L, 2L, 0L, 16L)),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new ReporteOperacionalResponse.ResumenEventosEstado(34L, 460L, 494L));
+
+        when(reporteOperacionalService.obtener(filtro)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/operacional")
+                        .param("desde", "2026-05-16")
+                        .param("hasta", "2026-06-16")
+                        .param("rutaId", "3")
+                        .param("claseCabina", "ECONOMY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.puntualidadOtpPct").value(89.2))
+                .andExpect(jsonPath("$.kpis.flota.total").value(16))
+                .andExpect(jsonPath("$.eventosCambioEstado.cambiosManuales").value(34));
+
+        verify(reporteOperacionalService).obtener(filtro);
+    }
+
+    @Test
+    void obtenerOperacional_sinFechas_retorna400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reportes/operacional"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(reporteOperacionalService);
     }
 }
