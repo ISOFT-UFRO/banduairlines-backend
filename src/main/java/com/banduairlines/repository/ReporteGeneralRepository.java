@@ -101,8 +101,10 @@ public interface ReporteGeneralRepository extends JpaRepository<Reserva, Long> {
                 SELECT COUNT(b.id) AS asientos_vendidos
                 FROM boletos b
                 JOIN reservas r ON r.id = b.reserva_id
+                JOIN pasajeros p ON p.id = b.pasajero_id
                 JOIN vuelos_periodo vp ON vp.id = b.vuelo_id
                 WHERE r.estado = 'CONFIRMADA'
+                  AND p.tipo <> 'BEBE'
             )
             SELECT
                 COALESCE(ROUND(((SELECT asientos_vendidos FROM ocupados)::NUMERIC
@@ -164,9 +166,10 @@ public interface ReporteGeneralRepository extends JpaRepository<Reserva, Long> {
 
     @Query(value = """
             WITH boletos_confirmados AS (
-                SELECT b.vuelo_id, b.precio_tarifa
+                SELECT b.vuelo_id, b.precio_tarifa, p.tipo AS tipo_pasajero
                 FROM boletos b
                 JOIN reservas r ON r.id = b.reserva_id
+                JOIN pasajeros p ON p.id = b.pasajero_id
                 WHERE r.estado = 'CONFIRMADA'
             )
             SELECT
@@ -175,7 +178,7 @@ public interface ReporteGeneralRepository extends JpaRepository<Reserva, Long> {
                 COUNT(DISTINCT v.id) AS vuelos_operados,
                 COUNT(bc.vuelo_id) AS pasajeros,
                 COALESCE(ROUND(
-                    (COUNT(bc.vuelo_id)::NUMERIC / NULLIF((
+                    (COUNT(bc.vuelo_id) FILTER (WHERE bc.tipo_pasajero <> 'BEBE')::NUMERIC / NULLIF((
                         SELECT SUM(ccv.capacidad)
                         FROM capacidades_cabina_vuelo ccv
                         JOIN vuelos v2 ON v2.id = ccv.vuelo_id
