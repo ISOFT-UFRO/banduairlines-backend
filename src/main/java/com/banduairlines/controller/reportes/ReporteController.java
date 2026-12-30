@@ -12,10 +12,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.banduairlines.dto.reportes.DashboardRequest;
 import com.banduairlines.dto.reportes.EstadisticasComercialesResponse;
 import com.banduairlines.dto.reportes.FiltroEstadisticasRequest;
+import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
+import com.banduairlines.dto.reportes.ReporteGeneralResponse;
+import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResponse;
 import com.banduairlines.dto.reportes.ResumenMensualResponse;
+import com.banduairlines.service.reportes.ReporteGeneralService;
+import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,9 +35,16 @@ import jakarta.validation.Valid;
         description = "Indicadores comerciales consolidados de vuelos, reservas y pagos")
 public class ReporteController {
     private final ReporteService reporteService;
+    private final ReporteGeneralService reporteGeneralService;
+    private final ReporteOperacionalService reporteOperacionalService;
 
-    public ReporteController(ReporteService reporteService) {
+    public ReporteController(
+            ReporteService reporteService,
+            ReporteGeneralService reporteGeneralService,
+            ReporteOperacionalService reporteOperacionalService) {
         this.reporteService = reporteService;
+        this.reporteGeneralService = reporteGeneralService;
+        this.reporteOperacionalService = reporteOperacionalService;
     }
 
     @GetMapping("/filtros")
@@ -63,6 +76,26 @@ public class ReporteController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate fecha) {
         return ResponseEntity.ok(reporteService.obtenerPorFecha(fecha));
+    }
+
+    @GetMapping("/general")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener reporte general consolidado",
+            description = "Entrega KPIs, evolución diaria, ingresos por pack, top 5 rutas, extras y estado de flota.")
+    public ResponseEntity<ReporteGeneralResponse> obtenerGeneral(
+            @Valid @ModelAttribute DashboardRequest request) {
+        return ResponseEntity.ok(reporteGeneralService.obtener(request.desde(), request.hasta()));
+    }
+
+    @GetMapping("/operacional")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener reporte operacional",
+            description = "Entrega puntualidad (OTP), ocupación, vuelos operados, pasajeros, flota, evolución diaria, desglose de estados, top 5 rutas, motivos de retraso y eventos de seguimiento.")
+    public ResponseEntity<ReporteOperacionalResponse> obtenerOperacional(
+            @Valid @ModelAttribute FiltroReporteOperacionalRequest filtro) {
+        return ResponseEntity.ok(reporteOperacionalService.obtener(filtro));
     }
 }
 
