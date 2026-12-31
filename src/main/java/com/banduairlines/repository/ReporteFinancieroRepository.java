@@ -120,6 +120,7 @@ public interface ReporteFinancieroRepository extends JpaRepository<Pago, Long> {
                 JOIN promociones pr ON pr.id = cr.promocion_id
                 WHERE cr.emitido_en >= :inicio
                   AND cr.emitido_en < :finExclusivo
+                  AND (CAST(:pasarela AS VARCHAR) IS NULL OR UPPER(CAST(:pasarela AS VARCHAR)) = 'FLOW')
             )
             SELECT
                 COUNT(id) AS cupones_emitidos_cantidad,
@@ -130,7 +131,8 @@ public interface ReporteFinancieroRepository extends JpaRepository<Pago, Long> {
             """, nativeQuery = true)
     CuponesResumenProjection obtenerResumenCupones(
             @Param("inicio") LocalDateTime inicio,
-            @Param("finExclusivo") LocalDateTime finExclusivo);
+            @Param("finExclusivo") LocalDateTime finExclusivo,
+            @Param("pasarela") String pasarela);
 
     @Query(value = """
             SELECT COALESCE(SUM(
@@ -269,4 +271,13 @@ public interface ReporteFinancieroRepository extends JpaRepository<Pago, Long> {
             @Param("finExclusivo") LocalDateTime finExclusivo,
             @Param("pasarela") String pasarela,
             @Param("estadoPago") String estadoPago);
+
+    @Query(value = """
+            SELECT LEAST(
+                (SELECT MIN(CAST(COALESCE(p.fecha_pago, p.created_at) AS DATE)) FROM pagos p),
+                (SELECT MIN(CAST(r.created_at AS DATE)) FROM reservas r),
+                (SELECT MIN(CAST(cr.emitido_en AS DATE)) FROM cupones_reembolso cr)
+            )
+            """, nativeQuery = true)
+    java.time.LocalDate obtenerFechaMinimaDisponible();
 }
