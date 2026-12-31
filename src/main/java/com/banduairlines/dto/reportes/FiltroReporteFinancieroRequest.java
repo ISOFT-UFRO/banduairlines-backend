@@ -1,7 +1,6 @@
 package com.banduairlines.dto.reportes;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,11 +30,10 @@ public record FiltroReporteFinancieroRequest(
 
         EstadoPago estadoPago
 ) {
-    @AssertTrue(message = "El período debe estar ordenado y contener como máximo 366 días")
+    @AssertTrue(message = "La fecha desde no puede ser posterior a la fecha hasta")
     public boolean isPeriodoValido() {
         return desde == null || hasta == null ||
-                (!hasta.isBefore(desde) && hasta.isBefore(LocalDate.MAX)
-                        && ChronoUnit.DAYS.between(desde, hasta) < 366);
+                (!hasta.isBefore(desde) && hasta.isBefore(LocalDate.MAX));
     }
 
     public String pasarelaNormalizada() {
