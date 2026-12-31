@@ -1,7 +1,6 @@
 package com.banduairlines.service.reportes;
 
 import com.banduairlines.dto.reportes.ReporteResumen3DiasResponse;
-import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.repository.ReporteResumen3DiasRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -11,7 +10,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 @Service
 public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasService {
@@ -25,17 +23,17 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteResumen3DiasResponse obtener(LocalDate desde, LocalDate hasta) {
-        if (desde == null || hasta == null || hasta.isBefore(desde)
-                || hasta.isEqual(LocalDate.MAX) || ChronoUnit.DAYS.between(desde, hasta) >= 366) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
-        }
+        var rango = RangoFechasReportes.normalizar(desde, hasta);
+        LocalDate desdeNormalizado = rango.desde();
+        LocalDate hastaNormalizado = rango.hasta();
 
-        LocalDateTime inicio = desde.atStartOfDay();
-        LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
+        LocalDateTime inicio = desdeNormalizado.atStartOfDay();
+        LocalDateTime finExclusivo = hastaNormalizado.plusDays(1).atStartOfDay();
 
-        long diasPeriodo = ChronoUnit.DAYS.between(desde, hasta) + 1;
-        LocalDateTime inicioAnterior = desde.minusDays(diasPeriodo).atStartOfDay();
+        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
         LocalDateTime finAnteriorExclusivo = inicio;
+
+        LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
 
         var act = repository.obtenerKpisPeriodo(inicio, finExclusivo);
         var ant = repository.obtenerKpisPeriodo(inicioAnterior, finAnteriorExclusivo);
@@ -73,7 +71,7 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
                 variacionPct(BigDecimal.valueOf(vuelosActual), BigDecimal.valueOf(vuelosAnterior))
         );
 
-        var dias = repository.obtenerResumenPorDia(desde, hasta, inicio, finExclusivo).stream()
+        var dias = repository.obtenerResumenPorDia(desdeNormalizado, hastaNormalizado, inicio, finExclusivo).stream()
                 .map(d -> new ReporteResumen3DiasResponse.DiaResumen(
                         d.getFecha(),
                         ceroSiNull(d.getIngresosClp()),
@@ -92,7 +90,7 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
                         d.getObservacion()))
                 .toList();
 
-        return new ReporteResumen3DiasResponse(desde, hasta, kpis, dias);
+        return new ReporteResumen3DiasResponse(desdeNormalizado, hastaNormalizado, fechaMinimaDisponible, kpis, dias);
     }
 
     private BigDecimal variacionPct(BigDecimal actual, BigDecimal anterior) {
