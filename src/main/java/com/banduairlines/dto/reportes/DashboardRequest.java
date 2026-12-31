@@ -4,7 +4,6 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 public record DashboardRequest(
         @NotNull(message = "La fecha desde es obligatoria")
@@ -14,10 +13,9 @@ public record DashboardRequest(
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         LocalDate hasta
 ) {
-    @AssertTrue(message = "El período debe estar ordenado y contener como máximo 366 días")
+    @AssertTrue(message = "La fecha desde no puede ser posterior a la fecha hasta")
     public boolean isPeriodoValido() {
         return desde == null || hasta == null ||
-                (!hasta.isBefore(desde) && hasta.isBefore(LocalDate.MAX)
-                        && ChronoUnit.DAYS.between(desde, hasta) < 366);
+                (!hasta.isBefore(desde) && hasta.isBefore(LocalDate.MAX));
     }
 }
