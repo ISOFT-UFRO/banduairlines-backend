@@ -1,13 +1,17 @@
 package com.banduairlines.controller.reportes;
 
 import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
+import com.banduairlines.dto.reportes.FiltroReporteFinancieroRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
+import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
 import com.banduairlines.model.enums.ClaseCabina;
+import com.banduairlines.model.enums.EstadoPago;
 import com.banduairlines.service.reportes.ReporteComercialService;
+import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
@@ -48,6 +52,9 @@ class ReporteControllerTest {
     @Mock
     private ReporteComercialService reporteComercialService;
 
+    @Mock
+    private ReporteFinancieroService reporteFinancieroService;
+
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validador;
 
@@ -61,7 +68,8 @@ class ReporteControllerTest {
                         reporteService,
                         reporteGeneralService,
                         reporteOperacionalService,
-                        reporteComercialService))
+                        reporteComercialService,
+                        reporteFinancieroService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validador)
                 .build();
@@ -215,5 +223,67 @@ class ReporteControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(reporteComercialService);
+    }
+
+    @Test
+    void obtenerFinanciero_conFiltrosValidos_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2026, 12, 1);
+        LocalDate hasta = LocalDate.of(2026, 12, 30);
+        FiltroReporteFinancieroRequest filtro =
+                new FiltroReporteFinancieroRequest(desde, hasta, "FLOW", EstadoPago.PAGADO);
+
+        ReporteFinancieroResponse respuesta = new ReporteFinancieroResponse(
+                desde,
+                hasta,
+                "FLOW",
+                "PAGADO",
+                List.of("FLOW"),
+                new ReporteFinancieroResponse.Kpis(
+                        new BigDecimal("1248540000"),
+                        new BigDecimal("14.2"),
+                        8940L,
+                        new BigDecimal("9.1"),
+                        new BigDecimal("94.6"),
+                        new BigDecimal("1.2"),
+                        new BigDecimal("24810000"),
+                        new BigDecimal("-4.5"),
+                        184L,
+                        412L,
+                        new BigDecimal("-6.0"),
+                        new BigDecimal("34600000")),
+                List.of(),
+                List.of(),
+                List.of(),
+                new ReporteFinancieroResponse.GestionDevoluciones(
+                        184L,
+                        new BigDecimal("24810000"),
+                        112L,
+                        new BigDecimal("14220000"),
+                        new BigDecimal("61.0"),
+                        new BigDecimal("39.0"),
+                        List.of()));
+
+        when(reporteFinancieroService.obtener(filtro)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/financiero")
+                        .param("desde", "2026-12-01")
+                        .param("hasta", "2026-12-30")
+                        .param("pasarela", "FLOW")
+                        .param("estadoPago", "PAGADO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pasarelasDisponibles[0]").value("FLOW"))
+                .andExpect(jsonPath("$.kpis.recaudacionConfirmadaClp").value(1248540000))
+                .andExpect(jsonPath("$.kpis.tasaExitoPagoPct").value(94.6))
+                .andExpect(jsonPath("$.gestionDevoluciones.porcentajeCanjeados").value(61.0));
+
+        verify(reporteFinancieroService).obtener(filtro);
+    }
+
+    @Test
+    void obtenerFinanciero_sinFechas_retorna400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reportes/financiero"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(reporteFinancieroService);
     }
 }
