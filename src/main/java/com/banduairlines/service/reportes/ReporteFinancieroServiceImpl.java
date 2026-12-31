@@ -13,7 +13,6 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 
 @Service
 public class ReporteFinancieroServiceImpl implements ReporteFinancieroService {
@@ -31,20 +30,22 @@ public class ReporteFinancieroServiceImpl implements ReporteFinancieroService {
     public ReporteFinancieroResponse obtener(FiltroReporteFinancieroRequest filtro) {
         if (filtro == null || filtro.desde() == null || filtro.hasta() == null
                 || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
+            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
         }
 
-        LocalDate desde = filtro.desde();
-        LocalDate hasta = filtro.hasta();
+        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        LocalDate desde = rango.desde();
+        LocalDate hasta = rango.hasta();
         String pasarela = filtro.pasarelaNormalizada();
         String estadoPago = filtro.estadoPago() != null ? filtro.estadoPago().name() : null;
 
         LocalDateTime inicio = desde.atStartOfDay();
         LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
 
-        long diasPeriodo = ChronoUnit.DAYS.between(desde, hasta) + 1;
-        LocalDateTime inicioAnterior = desde.minusDays(diasPeriodo).atStartOfDay();
+        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
         LocalDateTime finAnteriorExclusivo = inicio;
+
+        LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
 
         var kpiActual = repository.obtenerKpisPagos(inicio, finExclusivo, pasarela, estadoPago);
         var kpiAnterior = repository.obtenerKpisPagos(inicioAnterior, finAnteriorExclusivo, pasarela, estadoPago);
@@ -52,8 +53,8 @@ public class ReporteFinancieroServiceImpl implements ReporteFinancieroService {
         var expiradasActual = repository.obtenerReservasExpiradas(inicio, finExclusivo);
         var expiradasAnterior = repository.obtenerReservasExpiradas(inicioAnterior, finAnteriorExclusivo);
 
-        var cuponesActual = repository.obtenerResumenCupones(inicio, finExclusivo);
-        var cuponesAnterior = repository.obtenerResumenCupones(inicioAnterior, finAnteriorExclusivo);
+        var cuponesActual = repository.obtenerResumenCupones(inicio, finExclusivo, pasarela);
+        var cuponesAnterior = repository.obtenerResumenCupones(inicioAnterior, finAnteriorExclusivo, pasarela);
         BigDecimal reembolsosFlowActual = ceroSiNull(repository.obtenerMontoReembolsosFlow(inicio, finExclusivo, pasarela));
         BigDecimal reembolsosFlowAnterior = ceroSiNull(repository.obtenerMontoReembolsosFlow(inicioAnterior, finAnteriorExclusivo, pasarela));
 
@@ -155,6 +156,7 @@ public class ReporteFinancieroServiceImpl implements ReporteFinancieroService {
         return new ReporteFinancieroResponse(
                 desde,
                 hasta,
+                fechaMinimaDisponible,
                 pasarela,
                 estadoPago,
                 repository.listarPasarelasDisponibles(),
