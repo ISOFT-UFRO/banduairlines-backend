@@ -306,4 +306,11 @@ public interface ReporteComercialRepository extends JpaRepository<Reserva, Long>
             @Param("finExclusivo") LocalDateTime finExclusivo,
             @Param("rutaId") Long rutaId,
             @Param("packTarifarioId") Long packTarifarioId);
+
+    @Query(value = """
+            SELECT MIN(CAST(r.created_at AS DATE))
+            FROM reservas r
+            WHERE r.estado = 'CONFIRMADA'
+            """, nativeQuery = true)
+    java.time.LocalDate obtenerFechaMinimaDisponible();
 }
