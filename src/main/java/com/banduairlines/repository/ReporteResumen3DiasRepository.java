@@ -258,4 +258,13 @@ public interface ReporteResumen3DiasRepository extends JpaRepository<Vuelo, Long
             @Param("hasta") LocalDate hasta,
             @Param("inicio") LocalDateTime inicio,
             @Param("finExclusivo") LocalDateTime finExclusivo);
+
+    @Query(value = """
+            SELECT LEAST(
+                (SELECT MIN(CAST(v.salida_programada AS DATE)) FROM vuelos v),
+                (SELECT MIN(CAST(r.created_at AS DATE)) FROM reservas r),
+                (SELECT MIN(CAST(COALESCE(p.fecha_pago, p.created_at) AS DATE)) FROM pagos p)
+            )
+            """, nativeQuery = true)
+    java.time.LocalDate obtenerFechaMinimaDisponible();
 }
