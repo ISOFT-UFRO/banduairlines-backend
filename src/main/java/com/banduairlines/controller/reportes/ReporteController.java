@@ -16,13 +16,16 @@ import com.banduairlines.dto.reportes.DashboardRequest;
 import com.banduairlines.dto.reportes.EstadisticasComercialesResponse;
 import com.banduairlines.dto.reportes.FiltroEstadisticasRequest;
 import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
+import com.banduairlines.dto.reportes.FiltroReporteFinancieroRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
+import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResponse;
 import com.banduairlines.dto.reportes.ResumenMensualResponse;
 import com.banduairlines.service.reportes.ReporteComercialService;
+import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
@@ -41,16 +44,19 @@ public class ReporteController {
     private final ReporteGeneralService reporteGeneralService;
     private final ReporteOperacionalService reporteOperacionalService;
     private final ReporteComercialService reporteComercialService;
+    private final ReporteFinancieroService reporteFinancieroService;
 
     public ReporteController(
             ReporteService reporteService,
             ReporteGeneralService reporteGeneralService,
             ReporteOperacionalService reporteOperacionalService,
-            ReporteComercialService reporteComercialService) {
+            ReporteComercialService reporteComercialService,
+            ReporteFinancieroService reporteFinancieroService) {
         this.reporteService = reporteService;
         this.reporteGeneralService = reporteGeneralService;
         this.reporteOperacionalService = reporteOperacionalService;
         this.reporteComercialService = reporteComercialService;
+        this.reporteFinancieroService = reporteFinancieroService;
     }
 
     @GetMapping("/filtros")
@@ -112,6 +118,16 @@ public class ReporteController {
     public ResponseEntity<ReporteComercialResponse> obtenerComercial(
             @Valid @ModelAttribute FiltroReporteComercialRequest filtro) {
         return ResponseEntity.ok(reporteComercialService.obtener(filtro));
+    }
+
+    @GetMapping("/financiero")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener reporte financiero y de pagos",
+            description = "Entrega recaudación confirmada, transacciones Flow, tasa de éxito, reservas expiradas, flujo diario, medios de pago, conciliación reciente y gestión de cupones.")
+    public ResponseEntity<ReporteFinancieroResponse> obtenerFinanciero(
+            @Valid @ModelAttribute FiltroReporteFinancieroRequest filtro) {
+        return ResponseEntity.ok(reporteFinancieroService.obtener(filtro));
     }
 }
 
