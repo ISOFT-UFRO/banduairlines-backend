@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ReporteFidelizacionResponse(
         LocalDate desde,
         LocalDate hasta,
+        LocalDate fechaMinimaDisponible,
         String nivelSocio,
         Long promocionId,
         Kpis kpis,
