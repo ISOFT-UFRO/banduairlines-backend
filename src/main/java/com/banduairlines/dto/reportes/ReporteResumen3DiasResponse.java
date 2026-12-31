@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ReporteResumen3DiasResponse(
         LocalDate desde,
         LocalDate hasta,
+        LocalDate fechaMinimaDisponible,
         Kpis kpis,
         List<DiaResumen> dias
 ) {
