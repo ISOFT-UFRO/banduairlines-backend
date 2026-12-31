@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ReporteOperacionalResponse(
         LocalDate desde,
         LocalDate hasta,
+        LocalDate fechaMinimaDisponible,
         Long rutaId,
         String claseCabina,
         Kpis kpis,
