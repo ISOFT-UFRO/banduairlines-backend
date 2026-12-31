@@ -23,6 +23,8 @@ import com.banduairlines.exception.ConflictoException;
 import com.banduairlines.exception.RecursoNoEncontradoException;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.enums.EstadoReserva;
+import com.banduairlines.model.enums.TipoDescuento;
+import com.banduairlines.repository.CatalogoReservaRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.service.impl.ReservaResultadoPagoServiceImpl;
 
@@ -30,13 +32,15 @@ import com.banduairlines.service.impl.ReservaResultadoPagoServiceImpl;
 class ReservaResultadoPagoServiceImplTest {
 
     @Mock private ReservaRepository reservaRepository;
+    @Mock private CatalogoReservaRepository catalogoReservaRepository;
 
     private ReservaResultadoPagoServiceImpl service;
     private Reserva reserva;
 
     @BeforeEach
     void setUp() {
-        service = new ReservaResultadoPagoServiceImpl(reservaRepository, new TransaccionesPagoProvisional());
+        service = new ReservaResultadoPagoServiceImpl(reservaRepository, new TransaccionesPagoProvisional(),
+                catalogoReservaRepository);
         reserva = Reserva.builder().id(1L).codigoReserva("ABC123").estado(EstadoReserva.PENDIENTE_PAGO)
                 .total(new BigDecimal("150000")).build();
     }
@@ -57,6 +61,39 @@ class ReservaResultadoPagoServiceImplTest {
 
         assertThat(service.registrar(1L, pagado("TX-1", 150000)).estado()).isEqualTo(EstadoReserva.CONFIRMADA);
         verify(reservaRepository, times(1)).save(reserva);
+    }
+
+    @Test
+    void pagado_conPromocion_sumaUnSoloUsoAunqueElAvisoSeRepita() {
+        reserva.setPromocion(ReservaFixtures.promocion("BANDU10", TipoDescuento.PORCENTAJE, 10));
+        when(reservaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(reserva));
+
+        service.registrar(1L, pagado("TX-1", 150000));
+        service.registrar(1L, pagado("TX-1", 150000));
+
+        verify(catalogoReservaRepository, times(1)).registrarUsoPromocion(1L);
+    }
+
+    @Test
+    void pagado_sinPromocion_noSumaUsos() {
+        when(reservaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(reserva));
+
+        service.registrar(1L, pagado("TX-1", 150000));
+
+        verify(catalogoReservaRepository, never()).registrarUsoPromocion(any());
+    }
+
+    @Test
+    void pagoNoConfirmado_conPromocion_noSumaUsos() {
+        reserva.setPromocion(ReservaFixtures.promocion("BANDU10", TipoDescuento.PORCENTAJE, 10));
+        when(reservaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(reserva));
+        ResultadoPagoRequest rechazo = new ResultadoPagoRequest("PAGO-1", null, ResultadoPagoRequest.Estado.RECHAZADO,
+                150000L, OffsetDateTime.now(), "Fondos insuficientes");
+
+        service.registrar(1L, rechazo);
+        assertThatThrownBy(() -> service.registrar(1L, pagado("TX-1", 100000))).isInstanceOf(ConflictoException.class);
+
+        verify(catalogoReservaRepository, never()).registrarUsoPromocion(any());
     }
 
     @Test

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -71,6 +73,15 @@ class ReservaPagoServiceImplTest {
         assertThat(r.montoCLP()).isEqualTo(187980);
         assertThat(reserva.getExpiraEn()).isEqualTo(ReservaFixtures.AHORA.plusMinutes(15));
         verify(cobroReservaService).iniciarCobro(reserva, 187980, "tomas@correo.cl");
+    }
+
+    @Test
+    void iniciarPago_bloqueaLaReservaAntesDeLeerSuEstado() {
+        service.iniciarPago(1L, "tok", new IniciarPagoRequest(187980L));
+
+        InOrder orden = inOrder(reservaRepository, reservaAcceso);
+        orden.verify(reservaRepository).findByIdForUpdate(1L);
+        orden.verify(reservaAcceso).obtenerAutorizada(1L, "tok");
     }
 
     @Test
