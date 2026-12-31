@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -28,8 +27,8 @@ public class ReporteGeneralServiceImpl implements ReporteGeneralService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteGeneralResponse obtener(LocalDate desde, LocalDate hasta) {
         if (desde == null || hasta == null || hasta.isBefore(desde)
-                || hasta.isEqual(LocalDate.MAX) || ChronoUnit.DAYS.between(desde, hasta) >= 366) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
+                || !hasta.isBefore(LocalDate.MAX)) {
+            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
         }
 
         LocalDateTime inicio = desde.atStartOfDay();
