@@ -25,12 +25,14 @@ import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResponse;
+import com.banduairlines.dto.reportes.ReporteResumen3DiasResponse;
 import com.banduairlines.dto.reportes.ResumenMensualResponse;
 import com.banduairlines.service.reportes.ReporteComercialService;
 import com.banduairlines.service.reportes.ReporteFidelizacionService;
 import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
+import com.banduairlines.service.reportes.ReporteResumen3DiasService;
 import com.banduairlines.service.reportes.ReporteService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +51,7 @@ public class ReporteController {
     private final ReporteComercialService reporteComercialService;
     private final ReporteFinancieroService reporteFinancieroService;
     private final ReporteFidelizacionService reporteFidelizacionService;
+    private final ReporteResumen3DiasService reporteResumen3DiasService;
 
     public ReporteController(
             ReporteService reporteService,
@@ -56,13 +59,15 @@ public class ReporteController {
             ReporteOperacionalService reporteOperacionalService,
             ReporteComercialService reporteComercialService,
             ReporteFinancieroService reporteFinancieroService,
-            ReporteFidelizacionService reporteFidelizacionService) {
+            ReporteFidelizacionService reporteFidelizacionService,
+            ReporteResumen3DiasService reporteResumen3DiasService) {
         this.reporteService = reporteService;
         this.reporteGeneralService = reporteGeneralService;
         this.reporteOperacionalService = reporteOperacionalService;
         this.reporteComercialService = reporteComercialService;
         this.reporteFinancieroService = reporteFinancieroService;
         this.reporteFidelizacionService = reporteFidelizacionService;
+        this.reporteResumen3DiasService = reporteResumen3DiasService;
     }
 
     @GetMapping("/filtros")
@@ -144,6 +149,16 @@ public class ReporteController {
     public ResponseEntity<ReporteFidelizacionResponse> obtenerFidelizacion(
             @Valid @ModelAttribute FiltroReporteFidelizacionRequest filtro) {
         return ResponseEntity.ok(reporteFidelizacionService.obtener(filtro));
+    }
+
+    @GetMapping("/resumen-3dias")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener resumen diario operativo y comercial",
+            description = "Entrega KPIs comparativos y el detalle día por día dentro del rango seleccionado.")
+    public ResponseEntity<ReporteResumen3DiasResponse> obtenerResumen3Dias(
+            @Valid @ModelAttribute DashboardRequest request) {
+        return ResponseEntity.ok(reporteResumen3DiasService.obtener(request.desde(), request.hasta()));
     }
 }
 
