@@ -14,7 +14,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -34,20 +33,22 @@ public class ReporteFidelizacionServiceImpl implements ReporteFidelizacionServic
     public ReporteFidelizacionResponse obtener(FiltroReporteFidelizacionRequest filtro) {
         if (filtro == null || filtro.desde() == null || filtro.hasta() == null
                 || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
+            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
         }
 
-        LocalDate desde = filtro.desde();
-        LocalDate hasta = filtro.hasta();
+        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        LocalDate desde = rango.desde();
+        LocalDate hasta = rango.hasta();
         String nivelSocio = filtro.nivelSocio() != null ? filtro.nivelSocio().name() : null;
         Long promocionId = filtro.promocionId();
 
         LocalDateTime inicio = desde.atStartOfDay();
         LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
 
-        long diasPeriodo = ChronoUnit.DAYS.between(desde, hasta) + 1;
-        LocalDateTime inicioAnterior = desde.minusDays(diasPeriodo).atStartOfDay();
+        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
         LocalDateTime finAnteriorExclusivo = inicio;
+
+        LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
 
         var sociosAct = repository.obtenerKpisSocios(inicio, finExclusivo, nivelSocio);
         var sociosAnt = repository.obtenerKpisSocios(inicioAnterior, finAnteriorExclusivo, nivelSocio);
@@ -122,6 +123,7 @@ public class ReporteFidelizacionServiceImpl implements ReporteFidelizacionServic
         return new ReporteFidelizacionResponse(
                 desde,
                 hasta,
+                fechaMinimaDisponible,
                 nivelSocio,
                 promocionId,
                 kpis,
