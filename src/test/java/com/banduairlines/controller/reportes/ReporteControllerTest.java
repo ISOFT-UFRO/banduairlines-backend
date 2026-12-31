@@ -1,10 +1,13 @@
 package com.banduairlines.controller.reportes;
 
+import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
+import com.banduairlines.dto.reportes.ReporteComercialResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
 import com.banduairlines.model.enums.ClaseCabina;
+import com.banduairlines.service.reportes.ReporteComercialService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
@@ -42,6 +45,9 @@ class ReporteControllerTest {
     @Mock
     private ReporteOperacionalService reporteOperacionalService;
 
+    @Mock
+    private ReporteComercialService reporteComercialService;
+
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validador;
 
@@ -54,7 +60,8 @@ class ReporteControllerTest {
                 .standaloneSetup(new ReporteController(
                         reporteService,
                         reporteGeneralService,
-                        reporteOperacionalService))
+                        reporteOperacionalService,
+                        reporteComercialService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validador)
                 .build();
@@ -153,5 +160,60 @@ class ReporteControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(reporteOperacionalService);
+    }
+
+    @Test
+    void obtenerComercial_conFiltrosValidos_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2026, 12, 1);
+        LocalDate hasta = LocalDate.of(2026, 12, 30);
+        FiltroReporteComercialRequest filtro =
+                new FiltroReporteComercialRequest(desde, hasta, 2L, 1L);
+
+        ReporteComercialResponse respuesta = new ReporteComercialResponse(
+                desde,
+                hasta,
+                2L,
+                1L,
+                new ReporteComercialResponse.Kpis(
+                        new BigDecimal("1248540000"),
+                        new BigDecimal("14.2"),
+                        14820L,
+                        new BigDecimal("8.7"),
+                        new BigDecimal("84246"),
+                        new BigDecimal("5.1"),
+                        new BigDecimal("184210000"),
+                        new BigDecimal("12.5"),
+                        new BigDecimal("14.7"),
+                        new BigDecimal("84.6"),
+                        new BigDecimal("2.4")),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new ReporteComercialResponse.ResumenComprasExtras(
+                        new BigDecimal("64.2"),
+                        new BigDecimal("12420")));
+
+        when(reporteComercialService.obtener(filtro)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/comercial")
+                        .param("desde", "2026-12-01")
+                        .param("hasta", "2026-12-30")
+                        .param("rutaId", "2")
+                        .param("packTarifarioId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.ingresosTotalesClp").value(1248540000))
+                .andExpect(jsonPath("$.kpis.boletosVendidos").value(14820))
+                .andExpect(jsonPath("$.resumenComprasExtras.porcentajePasajerosConExtras").value(64.2));
+
+        verify(reporteComercialService).obtener(filtro);
+    }
+
+    @Test
+    void obtenerComercial_sinFechas_retorna400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reportes/comercial"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(reporteComercialService);
     }
 }
