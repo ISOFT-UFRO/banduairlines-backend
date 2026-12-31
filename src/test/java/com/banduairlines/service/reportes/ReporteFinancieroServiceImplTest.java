@@ -65,11 +65,11 @@ class ReporteFinancieroServiceImplTest {
         when(cupActual.getCuponesEmitidosClp()).thenReturn(new BigDecimal("500000"));
         when(cupActual.getCuponesUtilizadosCantidad()).thenReturn(6L);
         when(cupActual.getCuponesUtilizadosClp()).thenReturn(new BigDecimal("300000"));
-        when(repository.obtenerResumenCupones(inicio, finExclusivo)).thenReturn(cupActual);
+        when(repository.obtenerResumenCupones(inicio, finExclusivo, "FLOW")).thenReturn(cupActual);
 
         var cupAnt = mock(ReporteFinancieroRepository.CuponesResumenProjection.class);
         when(cupAnt.getCuponesEmitidosClp()).thenReturn(new BigDecimal("400000"));
-        when(repository.obtenerResumenCupones(inicioAnt, inicio)).thenReturn(cupAnt);
+        when(repository.obtenerResumenCupones(inicioAnt, inicio, "FLOW")).thenReturn(cupAnt);
 
         when(repository.obtenerMontoReembolsosFlow(inicio, finExclusivo, "FLOW"))
                 .thenReturn(new BigDecimal("100000"));
@@ -165,8 +165,8 @@ class ReporteFinancieroServiceImplTest {
         when(cupEmpty.getCuponesEmitidosClp()).thenReturn(BigDecimal.ZERO);
         when(cupEmpty.getCuponesUtilizadosCantidad()).thenReturn(0L);
         when(cupEmpty.getCuponesUtilizadosClp()).thenReturn(BigDecimal.ZERO);
-        when(repository.obtenerResumenCupones(inicio, finExclusivo)).thenReturn(cupEmpty);
-        when(repository.obtenerResumenCupones(inicioAnt, inicio)).thenReturn(cupEmpty);
+        when(repository.obtenerResumenCupones(inicio, finExclusivo, null)).thenReturn(cupEmpty);
+        when(repository.obtenerResumenCupones(inicioAnt, inicio, null)).thenReturn(cupEmpty);
 
         when(repository.obtenerMontoReembolsosFlow(inicio, finExclusivo, null)).thenReturn(BigDecimal.ZERO);
         when(repository.obtenerMontoReembolsosFlow(inicioAnt, inicio, null)).thenReturn(BigDecimal.ZERO);
@@ -187,6 +187,8 @@ class ReporteFinancieroServiceImplTest {
         assertThat(resp.evolucionDiaria()).isEmpty();
         assertThat(resp.participacionMediosPago()).isEmpty();
         assertThat(resp.conciliacionTransacciones()).isEmpty();
+        assertThat(resp.gestionDevoluciones().porcentajeCanjeados()).isEqualByComparingTo("0.0");
+        assertThat(resp.gestionDevoluciones().porcentajeVigentes()).isEqualByComparingTo("0.0");
         assertThat(resp.gestionDevoluciones().motivosReembolso()).isEmpty();
     }
 
