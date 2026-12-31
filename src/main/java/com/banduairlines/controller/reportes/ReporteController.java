@@ -15,11 +15,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.banduairlines.dto.reportes.DashboardRequest;
 import com.banduairlines.dto.reportes.EstadisticasComercialesResponse;
 import com.banduairlines.dto.reportes.FiltroEstadisticasRequest;
+import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
+import com.banduairlines.dto.reportes.ReporteComercialResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResponse;
 import com.banduairlines.dto.reportes.ResumenMensualResponse;
+import com.banduairlines.service.reportes.ReporteComercialService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteService;
@@ -37,14 +40,17 @@ public class ReporteController {
     private final ReporteService reporteService;
     private final ReporteGeneralService reporteGeneralService;
     private final ReporteOperacionalService reporteOperacionalService;
+    private final ReporteComercialService reporteComercialService;
 
     public ReporteController(
             ReporteService reporteService,
             ReporteGeneralService reporteGeneralService,
-            ReporteOperacionalService reporteOperacionalService) {
+            ReporteOperacionalService reporteOperacionalService,
+            ReporteComercialService reporteComercialService) {
         this.reporteService = reporteService;
         this.reporteGeneralService = reporteGeneralService;
         this.reporteOperacionalService = reporteOperacionalService;
+        this.reporteComercialService = reporteComercialService;
     }
 
     @GetMapping("/filtros")
@@ -96,6 +102,16 @@ public class ReporteController {
     public ResponseEntity<ReporteOperacionalResponse> obtenerOperacional(
             @Valid @ModelAttribute FiltroReporteOperacionalRequest filtro) {
         return ResponseEntity.ok(reporteOperacionalService.obtener(filtro));
+    }
+
+    @GetMapping("/comercial")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener reporte comercial y de ventas",
+            description = "Entrega KPIs de ventas, ticket promedio, extras, ocupación comercial, evolución diaria, distribución por pack/cabina y rutas más rentables.")
+    public ResponseEntity<ReporteComercialResponse> obtenerComercial(
+            @Valid @ModelAttribute FiltroReporteComercialRequest filtro) {
+        return ResponseEntity.ok(reporteComercialService.obtener(filtro));
     }
 }
 
