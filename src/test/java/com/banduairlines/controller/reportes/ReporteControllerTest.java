@@ -143,6 +143,7 @@ class ReporteControllerTest {
         ReporteOperacionalResponse respuesta = new ReporteOperacionalResponse(
                 desde,
                 hasta,
+                LocalDate.of(2026, 10, 17),
                 3L,
                 "ECONOMY",
                 new ReporteOperacionalResponse.Kpis(
@@ -169,9 +170,49 @@ class ReporteControllerTest {
                         .param("rutaId", "3")
                         .param("claseCabina", "ECONOMY"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaMinimaDisponible").value("2026-10-17"))
                 .andExpect(jsonPath("$.kpis.puntualidadOtpPct").value(89.2))
                 .andExpect(jsonPath("$.kpis.flota.total").value(16))
                 .andExpect(jsonPath("$.eventosCambioEstado.cambiosManuales").value(34));
+
+        verify(reporteOperacionalService).obtener(filtro);
+    }
+
+    @Test
+    void obtenerOperacional_conRangoMultiAnio_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2024, 1, 1);
+        LocalDate hasta = LocalDate.of(2026, 12, 31);
+        FiltroReporteOperacionalRequest filtro =
+                new FiltroReporteOperacionalRequest(desde, hasta, null, null);
+
+        ReporteOperacionalResponse respuesta = new ReporteOperacionalResponse(
+                desde,
+                hasta,
+                null,
+                null,
+                null,
+                new ReporteOperacionalResponse.Kpis(
+                        new BigDecimal("85.0"),
+                        null,
+                        new BigDecimal("70.0"),
+                        null,
+                        100L,
+                        null,
+                        2000L,
+                        null,
+                        new ReporteOperacionalResponse.EstadoFlota(3L, 1L, 1L, 5L)),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new ReporteOperacionalResponse.ResumenEventosEstado(0L, 0L, 0L));
+
+        when(reporteOperacionalService.obtener(filtro)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/operacional")
+                        .param("desde", "2024-01-01")
+                        .param("hasta", "2026-12-31"))
+                .andExpect(status().isOk());
 
         verify(reporteOperacionalService).obtener(filtro);
     }
@@ -194,6 +235,7 @@ class ReporteControllerTest {
         ReporteComercialResponse respuesta = new ReporteComercialResponse(
                 desde,
                 hasta,
+                LocalDate.of(2026, 10, 15),
                 2L,
                 1L,
                 new ReporteComercialResponse.Kpis(
@@ -224,6 +266,7 @@ class ReporteControllerTest {
                         .param("rutaId", "2")
                         .param("packTarifarioId", "1"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaMinimaDisponible").value("2026-10-15"))
                 .andExpect(jsonPath("$.kpis.ingresosTotalesClp").value(1248540000))
                 .andExpect(jsonPath("$.kpis.boletosVendidos").value(14820))
                 .andExpect(jsonPath("$.resumenComprasExtras.porcentajePasajerosConExtras").value(64.2));
@@ -249,6 +292,7 @@ class ReporteControllerTest {
         ReporteFinancieroResponse respuesta = new ReporteFinancieroResponse(
                 desde,
                 hasta,
+                LocalDate.of(2026, 10, 15),
                 "FLOW",
                 "PAGADO",
                 List.of("FLOW"),
@@ -285,6 +329,7 @@ class ReporteControllerTest {
                         .param("pasarela", "FLOW")
                         .param("estadoPago", "PAGADO"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaMinimaDisponible").value("2026-10-15"))
                 .andExpect(jsonPath("$.pasarelasDisponibles[0]").value("FLOW"))
                 .andExpect(jsonPath("$.kpis.recaudacionConfirmadaClp").value(1248540000))
                 .andExpect(jsonPath("$.kpis.tasaExitoPagoPct").value(94.6))
@@ -311,6 +356,7 @@ class ReporteControllerTest {
         ReporteFidelizacionResponse respuesta = new ReporteFidelizacionResponse(
                 desde,
                 hasta,
+                LocalDate.of(2026, 10, 1),
                 "ORO",
                 1L,
                 new ReporteFidelizacionResponse.Kpis(
@@ -341,6 +387,7 @@ class ReporteControllerTest {
                         .param("nivelSocio", "ORO")
                         .param("promocionId", "1"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaMinimaDisponible").value("2026-10-01"))
                 .andExpect(jsonPath("$.kpis.nuevosSocios").value(1240))
                 .andExpect(jsonPath("$.kpis.millasAcumuladas").value(4820000))
                 .andExpect(jsonPath("$.beneficiosPrograma.porcentajeBoletosConSocio").value(14.2));
@@ -364,6 +411,7 @@ class ReporteControllerTest {
         ReporteResumen3DiasResponse respuesta = new ReporteResumen3DiasResponse(
                 desde,
                 hasta,
+                LocalDate.of(2026, 10, 15),
                 new ReporteResumen3DiasResponse.Kpis(
                         new BigDecimal("128450000"),
                         new BigDecimal("8.2"),
@@ -398,6 +446,7 @@ class ReporteControllerTest {
                         .param("desde", "2026-12-29")
                         .param("hasta", "2026-12-31"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaMinimaDisponible").value("2026-10-15"))
                 .andExpect(jsonPath("$.kpis.ingresosTotalesClp").value(128450000))
                 .andExpect(jsonPath("$.kpis.vuelosOperados").value(48))
                 .andExpect(jsonPath("$.dias[0].vuelosEnHora").value(14));
