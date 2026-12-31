@@ -9,6 +9,7 @@ import com.banduairlines.dto.reportes.ReporteFidelizacionResponse;
 import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
+import com.banduairlines.dto.reportes.ReporteResumen3DiasResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
 import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.model.enums.EstadoPago;
@@ -18,6 +19,7 @@ import com.banduairlines.service.reportes.ReporteFidelizacionService;
 import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
+import com.banduairlines.service.reportes.ReporteResumen3DiasService;
 import com.banduairlines.service.reportes.ReporteService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +64,9 @@ class ReporteControllerTest {
     @Mock
     private ReporteFidelizacionService reporteFidelizacionService;
 
+    @Mock
+    private ReporteResumen3DiasService reporteResumen3DiasService;
+
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validador;
 
@@ -77,7 +82,8 @@ class ReporteControllerTest {
                         reporteOperacionalService,
                         reporteComercialService,
                         reporteFinancieroService,
-                        reporteFidelizacionService))
+                        reporteFidelizacionService,
+                        reporteResumen3DiasService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validador)
                 .build();
@@ -348,5 +354,62 @@ class ReporteControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(reporteFidelizacionService);
+    }
+
+    @Test
+    void obtenerResumen3Dias_conFechasValidas_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2026, 12, 29);
+        LocalDate hasta = LocalDate.of(2026, 12, 31);
+
+        ReporteResumen3DiasResponse respuesta = new ReporteResumen3DiasResponse(
+                desde,
+                hasta,
+                new ReporteResumen3DiasResponse.Kpis(
+                        new BigDecimal("128450000"),
+                        new BigDecimal("8.2"),
+                        new BigDecimal("86.2"),
+                        new BigDecimal("1.4"),
+                        new BigDecimal("91.0"),
+                        new BigDecimal("2.1"),
+                        1520L,
+                        new BigDecimal("4.5"),
+                        48L,
+                        new BigDecimal("0.0")),
+                List.of(new ReporteResumen3DiasResponse.DiaResumen(
+                        desde,
+                        new BigDecimal("45890000"),
+                        new BigDecimal("39040000"),
+                        new BigDecimal("6850000"),
+                        542L,
+                        new BigDecimal("88.1"),
+                        16L,
+                        14L,
+                        2L,
+                        0L,
+                        0L,
+                        new BigDecimal("87.5"),
+                        new BigDecimal("13.0"),
+                        298L,
+                        null)));
+
+        when(reporteResumen3DiasService.obtener(desde, hasta)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/resumen-3dias")
+                        .param("desde", "2026-12-29")
+                        .param("hasta", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.ingresosTotalesClp").value(128450000))
+                .andExpect(jsonPath("$.kpis.vuelosOperados").value(48))
+                .andExpect(jsonPath("$.dias[0].vuelosEnHora").value(14));
+
+        verify(reporteResumen3DiasService).obtener(desde, hasta);
+    }
+
+    @Test
+    void obtenerResumen3Dias_sinFechas_retorna400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reportes/resumen-3dias"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(reporteResumen3DiasService);
     }
 }
