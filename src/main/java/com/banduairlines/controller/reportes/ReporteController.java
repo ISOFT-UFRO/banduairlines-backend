@@ -16,15 +16,18 @@ import com.banduairlines.dto.reportes.DashboardRequest;
 import com.banduairlines.dto.reportes.EstadisticasComercialesResponse;
 import com.banduairlines.dto.reportes.FiltroEstadisticasRequest;
 import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
+import com.banduairlines.dto.reportes.FiltroReporteFidelizacionRequest;
 import com.banduairlines.dto.reportes.FiltroReporteFinancieroRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
+import com.banduairlines.dto.reportes.ReporteFidelizacionResponse;
 import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResponse;
 import com.banduairlines.dto.reportes.ResumenMensualResponse;
 import com.banduairlines.service.reportes.ReporteComercialService;
+import com.banduairlines.service.reportes.ReporteFidelizacionService;
 import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
@@ -45,18 +48,21 @@ public class ReporteController {
     private final ReporteOperacionalService reporteOperacionalService;
     private final ReporteComercialService reporteComercialService;
     private final ReporteFinancieroService reporteFinancieroService;
+    private final ReporteFidelizacionService reporteFidelizacionService;
 
     public ReporteController(
             ReporteService reporteService,
             ReporteGeneralService reporteGeneralService,
             ReporteOperacionalService reporteOperacionalService,
             ReporteComercialService reporteComercialService,
-            ReporteFinancieroService reporteFinancieroService) {
+            ReporteFinancieroService reporteFinancieroService,
+            ReporteFidelizacionService reporteFidelizacionService) {
         this.reporteService = reporteService;
         this.reporteGeneralService = reporteGeneralService;
         this.reporteOperacionalService = reporteOperacionalService;
         this.reporteComercialService = reporteComercialService;
         this.reporteFinancieroService = reporteFinancieroService;
+        this.reporteFidelizacionService = reporteFidelizacionService;
     }
 
     @GetMapping("/filtros")
@@ -128,6 +134,16 @@ public class ReporteController {
     public ResponseEntity<ReporteFinancieroResponse> obtenerFinanciero(
             @Valid @ModelAttribute FiltroReporteFinancieroRequest filtro) {
         return ResponseEntity.ok(reporteFinancieroService.obtener(filtro));
+    }
+
+    @GetMapping("/fidelizacion")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Operation(
+            summary = "Obtener reporte de fidelización y promociones",
+            description = "Entrega socios por nivel, evolución de millas, efectividad de promociones, movimientos por tipo y beneficios del programa.")
+    public ResponseEntity<ReporteFidelizacionResponse> obtenerFidelizacion(
+            @Valid @ModelAttribute FiltroReporteFidelizacionRequest filtro) {
+        return ResponseEntity.ok(reporteFidelizacionService.obtener(filtro));
     }
 }
 
