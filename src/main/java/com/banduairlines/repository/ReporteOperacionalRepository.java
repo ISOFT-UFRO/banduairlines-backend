@@ -394,4 +394,10 @@ public interface ReporteOperacionalRepository extends JpaRepository<Vuelo, Long>
             @Param("origenIata") String origenIata,
             @Param("destinoIata") String destinoIata,
             @Param("claseCabina") String claseCabina);
+
+    @Query(value = """
+            SELECT MIN(CAST(v.salida_programada AS DATE))
+            FROM vuelos v
+            """, nativeQuery = true)
+    java.time.LocalDate obtenerFechaMinimaDisponible();
 }
