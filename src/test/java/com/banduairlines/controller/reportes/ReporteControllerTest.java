@@ -1,16 +1,20 @@
 package com.banduairlines.controller.reportes;
 
 import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
+import com.banduairlines.dto.reportes.FiltroReporteFidelizacionRequest;
 import com.banduairlines.dto.reportes.FiltroReporteFinancieroRequest;
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
+import com.banduairlines.dto.reportes.ReporteFidelizacionResponse;
 import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
 import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
 import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.model.enums.EstadoPago;
+import com.banduairlines.model.enums.Nivel;
 import com.banduairlines.service.reportes.ReporteComercialService;
+import com.banduairlines.service.reportes.ReporteFidelizacionService;
 import com.banduairlines.service.reportes.ReporteFinancieroService;
 import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
@@ -55,6 +59,9 @@ class ReporteControllerTest {
     @Mock
     private ReporteFinancieroService reporteFinancieroService;
 
+    @Mock
+    private ReporteFidelizacionService reporteFidelizacionService;
+
     private MockMvc mockMvc;
     private LocalValidatorFactoryBean validador;
 
@@ -69,7 +76,8 @@ class ReporteControllerTest {
                         reporteGeneralService,
                         reporteOperacionalService,
                         reporteComercialService,
-                        reporteFinancieroService))
+                        reporteFinancieroService,
+                        reporteFidelizacionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validador)
                 .build();
@@ -285,5 +293,60 @@ class ReporteControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(reporteFinancieroService);
+    }
+
+    @Test
+    void obtenerFidelizacion_conFiltrosValidos_retorna200() throws Exception {
+        LocalDate desde = LocalDate.of(2026, 12, 1);
+        LocalDate hasta = LocalDate.of(2026, 12, 30);
+        FiltroReporteFidelizacionRequest filtro =
+                new FiltroReporteFidelizacionRequest(desde, hasta, Nivel.ORO, 1L);
+
+        ReporteFidelizacionResponse respuesta = new ReporteFidelizacionResponse(
+                desde,
+                hasta,
+                "ORO",
+                1L,
+                new ReporteFidelizacionResponse.Kpis(
+                        1240L,
+                        new BigDecimal("18.4"),
+                        24850L,
+                        new BigDecimal("5.2"),
+                        4820000L,
+                        new BigDecimal("12.6"),
+                        1640000L,
+                        new BigDecimal("6.4"),
+                        1150L,
+                        new BigDecimal("8.0"),
+                        new BigDecimal("32400000")),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new ReporteFidelizacionResponse.BeneficiosPrograma(
+                        3420L,
+                        new BigDecimal("14.2")));
+
+        when(reporteFidelizacionService.obtener(filtro)).thenReturn(respuesta);
+
+        mockMvc.perform(get("/api/v1/admin/reportes/fidelizacion")
+                        .param("desde", "2026-12-01")
+                        .param("hasta", "2026-12-30")
+                        .param("nivelSocio", "ORO")
+                        .param("promocionId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.nuevosSocios").value(1240))
+                .andExpect(jsonPath("$.kpis.millasAcumuladas").value(4820000))
+                .andExpect(jsonPath("$.beneficiosPrograma.porcentajeBoletosConSocio").value(14.2));
+
+        verify(reporteFidelizacionService).obtener(filtro);
+    }
+
+    @Test
+    void obtenerFidelizacion_sinFechas_retorna400() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reportes/fidelizacion"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(reporteFidelizacionService);
     }
 }
