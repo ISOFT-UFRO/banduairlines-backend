@@ -15,7 +15,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -35,20 +34,22 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
     public ReporteOperacionalResponse obtener(FiltroReporteOperacionalRequest filtro) {
         if (filtro == null || filtro.desde() == null || filtro.hasta() == null
                 || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
+            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
         }
 
-        LocalDate desde = filtro.desde();
-        LocalDate hasta = filtro.hasta();
+        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        LocalDate desde = rango.desde();
+        LocalDate hasta = rango.hasta();
         Long rutaId = filtro.rutaId();
         String claseCabina = filtro.claseCabina() != null ? filtro.claseCabina().name() : null;
 
         LocalDateTime inicio = desde.atStartOfDay();
         LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
 
-        long diasPeriodo = ChronoUnit.DAYS.between(desde, hasta) + 1;
-        LocalDateTime inicioAnterior = desde.minusDays(diasPeriodo).atStartOfDay();
+        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
         LocalDateTime finAnteriorExclusivo = inicio;
+
+        LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
 
         var kpiActual = repository.obtenerKpis(inicio, finExclusivo, rutaId, claseCabina);
         var kpiAnterior = repository.obtenerKpis(inicioAnterior, finAnteriorExclusivo, rutaId, claseCabina);
@@ -119,6 +120,7 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
         return new ReporteOperacionalResponse(
                 desde,
                 hasta,
+                fechaMinimaDisponible,
                 rutaId,
                 claseCabina,
                 kpis,
