@@ -105,6 +105,7 @@ public interface ReporteFidelizacionRepository extends JpaRepository<CuentaFidel
             LEFT JOIN cuentas_fidelizacion cf ON cf.usuario_id = r.usuario_id
             WHERE r.estado = 'CONFIRMADA'
               AND r.promocion_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM cupones_reembolso cr WHERE cr.promocion_id = r.promocion_id)
               AND r.created_at >= :inicio
               AND r.created_at < :finExclusivo
               AND (CAST(:nivelSocio AS VARCHAR) IS NULL OR cf.nivel = CAST(:nivelSocio AS VARCHAR))
@@ -149,6 +150,7 @@ public interface ReporteFidelizacionRepository extends JpaRepository<CuentaFidel
                 LEFT JOIN cuentas_fidelizacion cf ON cf.usuario_id = r.usuario_id
                 WHERE r.estado = 'CONFIRMADA'
                   AND r.promocion_id IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM cupones_reembolso cr WHERE cr.promocion_id = r.promocion_id)
                   AND r.created_at >= :inicio
                   AND r.created_at < :finExclusivo
                   AND (CAST(:nivelSocio AS VARCHAR) IS NULL OR cf.nivel = CAST(:nivelSocio AS VARCHAR))
@@ -263,4 +265,13 @@ public interface ReporteFidelizacionRepository extends JpaRepository<CuentaFidel
             @Param("finExclusivo") LocalDateTime finExclusivo,
             @Param("nivelSocio") String nivelSocio,
             @Param("promocionId") Long promocionId);
+
+    @Query(value = """
+            SELECT LEAST(
+                (SELECT MIN(CAST(cf.created_at AS DATE)) FROM cuentas_fidelizacion cf),
+                (SELECT MIN(CAST(mm.created_at AS DATE)) FROM movimientos_millas mm),
+                (SELECT MIN(CAST(r.created_at AS DATE)) FROM reservas r)
+            )
+            """, nativeQuery = true)
+    java.time.LocalDate obtenerFechaMinimaDisponible();
 }
