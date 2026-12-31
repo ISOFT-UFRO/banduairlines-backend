@@ -12,7 +12,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 @Service
 public class ReporteComercialServiceImpl implements ReporteComercialService {
@@ -28,20 +27,22 @@ public class ReporteComercialServiceImpl implements ReporteComercialService {
     public ReporteComercialResponse obtener(FiltroReporteComercialRequest filtro) {
         if (filtro == null || filtro.desde() == null || filtro.hasta() == null
                 || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("El período debe estar ordenado y contener como máximo 366 días");
+            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
         }
 
-        LocalDate desde = filtro.desde();
-        LocalDate hasta = filtro.hasta();
+        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        LocalDate desde = rango.desde();
+        LocalDate hasta = rango.hasta();
         Long rutaId = filtro.rutaId();
         Long packTarifarioId = filtro.packTarifarioId();
 
         LocalDateTime inicio = desde.atStartOfDay();
         LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
 
-        long diasPeriodo = ChronoUnit.DAYS.between(desde, hasta) + 1;
-        LocalDateTime inicioAnterior = desde.minusDays(diasPeriodo).atStartOfDay();
+        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
         LocalDateTime finAnteriorExclusivo = inicio;
+
+        LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
 
         var ventasActual = repository.obtenerKpisVentas(inicio, finExclusivo, rutaId, packTarifarioId);
         var ventasAnterior = repository.obtenerKpisVentas(inicioAnterior, finAnteriorExclusivo, rutaId, packTarifarioId);
@@ -128,6 +129,7 @@ public class ReporteComercialServiceImpl implements ReporteComercialService {
         return new ReporteComercialResponse(
                 desde,
                 hasta,
+                fechaMinimaDisponible,
                 rutaId,
                 packTarifarioId,
                 kpis,
