@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 
@@ -42,9 +43,9 @@ import com.banduairlines.model.enums.ClaseCabina;
 import com.banduairlines.model.enums.EstadoPago;
 import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.model.enums.TipoPasajero;
-import com.banduairlines.repository.BoletoExtraRepository;
 import com.banduairlines.repository.BoletoRepository;
 import com.banduairlines.repository.PagoRepository;
+import com.banduairlines.repository.ReporteFiltrosRepository;
 import com.banduairlines.repository.ReporteOperacionalRepository;
 import com.banduairlines.repository.ReservaRepository;
 
@@ -52,25 +53,25 @@ import com.banduairlines.repository.ReservaRepository;
 @Transactional(readOnly = true)
 public class ReporteServiceImpl implements ReporteService{
     private final BoletoRepository boletoRepository;
-    private final BoletoExtraRepository boletoExtraRepository;
     private final ReservaRepository reservaRepository;
     private final PagoRepository pagoRepository;
     private final ReporteOperacionalRepository reporteOperacionalRepository;
+    private final ReporteFiltrosRepository reporteFiltrosRepository;
     private static final Locale LOCALE_ES = Locale.forLanguageTag("es-CL");
     private final Clock clock;
 
     public ReporteServiceImpl(
             BoletoRepository boletoRepository,
-            BoletoExtraRepository boletoExtraRepository,
             ReservaRepository reservaRepository,
             PagoRepository pagoRepository,
             ReporteOperacionalRepository reporteOperacionalRepository,
+            ReporteFiltrosRepository reporteFiltrosRepository,
             Clock clock) {
                 this.boletoRepository = boletoRepository;
-                this.boletoExtraRepository = boletoExtraRepository;
                 this.reservaRepository = reservaRepository;
                 this.pagoRepository = pagoRepository;
                 this.reporteOperacionalRepository = reporteOperacionalRepository;
+                this.reporteFiltrosRepository = reporteFiltrosRepository;
                 this.clock = clock;
         }
 
@@ -92,41 +93,19 @@ public class ReporteServiceImpl implements ReporteService{
                 : filtro.fechaFin().plusDays(1).atStartOfDay();
 
 
-        long totalVentas = valor(boletoRepository.contarVentasReportes(
-                inicio, finExclusivo,
-                filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                filtro.estadoReserva(), filtro.estadoPago(),
-                filtro.tipoPasajero(), filtro.packTarifarioId(),
-                filtro.claseCabina()));
+        long totalVentas = valor(reporteFiltrosRepository.contarVentas(
+                filtro, inicio, finExclusivo));
 
-        BigDecimal ingresosTotales = dinero(pagoRepository.sumarIngresosPagadosReportes(
-                inicio, finExclusivo,
-                filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                filtro.estadoReserva(), filtro.estadoPago(),
-                filtro.tipoPasajero(), filtro.packTarifarioId(),
-                filtro.claseCabina()));
+        BigDecimal ingresosTotales = dinero(reporteFiltrosRepository.sumarIngresosPagados(
+                filtro, inicio, finExclusivo));
 
         List<SerieVentasResponse> serie = construirSerie(
                 filtro.agrupacion(),
-                boletoRepository.ventasPorFechaReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()),
-                pagoRepository.ingresosPorFechaReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()));
+                reporteFiltrosRepository.ventasPorFecha(filtro, inicio, finExclusivo),
+                reporteFiltrosRepository.ingresosPorFecha(filtro, inicio, finExclusivo));
 
-        long ocupados = valor(boletoRepository.contarAsientosOcupadosReportes(
-                inicio, finExclusivo,
-                filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                filtro.estadoReserva(), filtro.estadoPago(),
-                filtro.tipoPasajero(), filtro.packTarifarioId(),
-                filtro.claseCabina()));
+        long ocupados = valor(reporteFiltrosRepository.contarAsientosOcupados(
+                filtro, inicio, finExclusivo));
 
         long capacidad = valor(reporteOperacionalRepository.sumarCapacidadAsientosReportes(
                 inicio,
@@ -137,51 +116,21 @@ public class ReporteServiceImpl implements ReporteService{
                 filtro.claseCabina() != null ? filtro.claseCabina().name() : null));
 
         List<RutaUtilizadaResponse> rutas = mapearRutas(
-                boletoRepository.rankingRutasReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()),
+                reporteFiltrosRepository.rankingRutas(filtro, inicio, finExclusivo),
                 totalVentas);
 
         List<EstadoReservaMetricaResponse> reservas = mapearEstadosReserva(
-                reservaRepository.estadosReservaReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()));
+                reporteFiltrosRepository.estadosReserva(filtro, inicio, finExclusivo));
 
         List<EstadoPagoMetricaResponse> pagos = mapearEstadosPago(
-                pagoRepository.estadosPagoReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()));
+                reporteFiltrosRepository.estadosPago(filtro, inicio, finExclusivo));
 
         List<TipoPasajeroMetricaResponse> pasajeros = mapearPasajeros(
-                boletoRepository.pasajerosPorTipoReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()));
+                reporteFiltrosRepository.pasajerosPorTipo(filtro, inicio, finExclusivo));
 
         List<TarifaCabinaMetricaResponse> tarifas = mapearTarifas(
-                boletoRepository.tarifasPorPackYClaseReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()),
-                boletoExtraRepository.ingresosExtrasPorTarifaReportes(
-                        inicio, finExclusivo,
-                        filtro.rutaId(), filtro.origenIata(), filtro.destinoIata(),
-                        filtro.estadoReserva(), filtro.estadoPago(),
-                        filtro.tipoPasajero(), filtro.packTarifarioId(),
-                        filtro.claseCabina()));
+                reporteFiltrosRepository.tarifasPorPackYClase(filtro, inicio, finExclusivo),
+                reporteFiltrosRepository.ingresosExtrasPorTarifa(filtro, inicio, finExclusivo));
 
         return new EstadisticasComercialesResponse(
                 totalVentas,
@@ -334,7 +283,7 @@ public class ReporteServiceImpl implements ReporteService{
                 ? AgrupacionTemporal.DIARIA
                 : agrupacion;
 
-        Map<String, Acumulado> mapa = new LinkedHashMap<>();
+        Map<String, Acumulado> mapa = new TreeMap<>();
 
         ventas.forEach(row -> {
             LocalDateTime fecha = (LocalDateTime) row[0];
