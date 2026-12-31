@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ReporteFinancieroResponse(
         LocalDate desde,
         LocalDate hasta,
+        LocalDate fechaMinimaDisponible,
         String pasarela,
         String estadoPago,
         List<String> pasarelasDisponibles,
