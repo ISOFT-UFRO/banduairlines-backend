@@ -71,9 +71,11 @@ class ReporteResumen3DiasServiceImplTest {
         when(dia.getTransaccionesExitosas()).thenReturn(298L);
         when(dia.getObservacion()).thenReturn("Mantenimiento Técnico");
         when(repository.obtenerResumenPorDia(desde, hasta, inicio, finExclusivo)).thenReturn(List.of(dia));
+        when(repository.obtenerFechaMinimaDisponible()).thenReturn(LocalDate.of(2026, 10, 15));
 
         ReporteResumen3DiasResponse resp = service.obtener(desde, hasta);
 
+        assertThat(resp.fechaMinimaDisponible()).isEqualTo(LocalDate.of(2026, 10, 15));
         assertThat(resp.kpis().ingresosTotalesClp()).isEqualByComparingTo("12000000");
         assertThat(resp.kpis().deltaIngresosPct()).isEqualByComparingTo("20.0");
         assertThat(resp.kpis().deltaOcupacionPct()).isEqualByComparingTo("1.4");
@@ -126,6 +128,30 @@ class ReporteResumen3DiasServiceImplTest {
         assertThatThrownBy(() -> service.obtener(
                 LocalDate.of(2026, 12, 31),
                 LocalDate.of(2026, 12, 29)))
+                .isInstanceOf(ReglaNegocioException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void obtener_cuandoHastaEsFuturo_recortaInternamenteAHoy() {
+        LocalDate hoy = LocalDate.now(RangoFechasReportes.ZONA_CHILE);
+        LocalDate desde = hoy.minusDays(2);
+        LocalDate hastaFuturo = hoy.plusDays(15);
+
+        when(repository.obtenerFechaMinimaDisponible()).thenReturn(LocalDate.of(2026, 10, 15));
+
+        ReporteResumen3DiasResponse resp = service.obtener(desde, hastaFuturo);
+
+        assertThat(resp.desde()).isEqualTo(desde);
+        assertThat(resp.hasta()).isEqualTo(hoy);
+        assertThat(resp.fechaMinimaDisponible()).isEqualTo(LocalDate.of(2026, 10, 15));
+    }
+
+    @Test
+    void obtener_cuandoDesdeEsFuturo_lanzaReglaNegocioException() {
+        LocalDate hoy = LocalDate.now(RangoFechasReportes.ZONA_CHILE);
+        assertThatThrownBy(() -> service.obtener(hoy.plusDays(1), hoy.plusDays(3)))
                 .isInstanceOf(ReglaNegocioException.class);
 
         verifyNoInteractions(repository);
