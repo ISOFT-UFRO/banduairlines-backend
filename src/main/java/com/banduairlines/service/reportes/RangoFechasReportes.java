@@ -3,6 +3,7 @@ package com.banduairlines.service.reportes;
 import com.banduairlines.exception.ReglaNegocioException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
@@ -39,5 +40,16 @@ final class RangoFechasReportes {
             long diasPeriodo,
             LocalDate inicioAnterior
     ) {
+        LocalDateTime inicio() {
+            return desde.atStartOfDay();
+        }
+
+        LocalDateTime finExclusivo() {
+            return hasta.plusDays(1).atStartOfDay();
+        }
+
+        LocalDateTime inicioAnteriorDt() {
+            return inicioAnterior.atStartOfDay();
+        }
     }
 }

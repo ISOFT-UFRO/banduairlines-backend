@@ -7,9 +7,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import static com.banduairlines.service.reportes.MetricasReportesHelper.ceroSiNull;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.diferenciaPuntosPct;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.valor;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.variacionPct;
 
 @Service
 public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasService {
@@ -27,10 +31,9 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
         LocalDate desdeNormalizado = rango.desde();
         LocalDate hastaNormalizado = rango.hasta();
 
-        LocalDateTime inicio = desdeNormalizado.atStartOfDay();
-        LocalDateTime finExclusivo = hastaNormalizado.plusDays(1).atStartOfDay();
-
-        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
+        LocalDateTime inicio = rango.inicio();
+        LocalDateTime finExclusivo = rango.finExclusivo();
+        LocalDateTime inicioAnterior = rango.inicioAnteriorDt();
         LocalDateTime finAnteriorExclusivo = inicio;
 
         LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
@@ -58,17 +61,13 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
                 ingresosActual,
                 variacionPct(ingresosActual, ingresosAnterior),
                 ocupacionActual,
-                capacidadAnterior > 0L
-                        ? ocupacionActual.subtract(ocupacionAnterior).setScale(1, RoundingMode.HALF_UP)
-                        : null,
+                diferenciaPuntosPct(ocupacionActual, ocupacionAnterior, capacidadAnterior > 0L),
                 otpActual,
-                vuelosAnterior > 0L
-                        ? otpActual.subtract(otpAnterior).setScale(1, RoundingMode.HALF_UP)
-                        : null,
+                diferenciaPuntosPct(otpActual, otpAnterior, vuelosAnterior > 0L),
                 pasajerosActual,
-                variacionPct(BigDecimal.valueOf(pasajerosActual), BigDecimal.valueOf(pasajerosAnterior)),
+                variacionPct(pasajerosActual, pasajerosAnterior),
                 vuelosActual,
-                variacionPct(BigDecimal.valueOf(vuelosActual), BigDecimal.valueOf(vuelosAnterior))
+                variacionPct(vuelosActual, vuelosAnterior)
         );
 
         var dias = repository.obtenerResumenPorDia(desdeNormalizado, hastaNormalizado, inicio, finExclusivo).stream()
@@ -91,22 +90,5 @@ public class ReporteResumen3DiasServiceImpl implements ReporteResumen3DiasServic
                 .toList();
 
         return new ReporteResumen3DiasResponse(desdeNormalizado, hastaNormalizado, fechaMinimaDisponible, kpis, dias);
-    }
-
-    private BigDecimal variacionPct(BigDecimal actual, BigDecimal anterior) {
-        if (anterior == null || anterior.compareTo(BigDecimal.ZERO) <= 0) {
-            return null;
-        }
-        return actual.subtract(anterior)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(anterior, 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal ceroSiNull(BigDecimal valor) {
-        return valor != null ? valor : BigDecimal.ZERO;
-    }
-
-    private long valor(Long valor) {
-        return valor != null ? valor : 0L;
     }
 }

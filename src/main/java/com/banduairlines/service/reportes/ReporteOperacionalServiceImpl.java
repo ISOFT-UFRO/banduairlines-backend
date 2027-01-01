@@ -2,7 +2,6 @@ package com.banduairlines.service.reportes;
 
 import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
-import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.enums.Estado;
 import com.banduairlines.model.enums.EstadoVuelo;
 import com.banduairlines.model.enums.OrigenEvento;
@@ -12,13 +11,18 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+
+import static com.banduairlines.service.reportes.MetricasReportesHelper.ceroEscala1SiNull;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.diferenciaPuntosPct;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.porcentaje;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.valor;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.variacionPct;
 
 @Service
 public class ReporteOperacionalServiceImpl implements ReporteOperacionalService {
@@ -32,21 +36,17 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteOperacionalResponse obtener(FiltroReporteOperacionalRequest filtro) {
-        if (filtro == null || filtro.desde() == null || filtro.hasta() == null
-                || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
-        }
-
-        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        var rango = RangoFechasReportes.normalizar(
+                filtro != null ? filtro.desde() : null,
+                filtro != null ? filtro.hasta() : null);
         LocalDate desde = rango.desde();
         LocalDate hasta = rango.hasta();
         Long rutaId = filtro.rutaId();
         String claseCabina = filtro.claseCabina() != null ? filtro.claseCabina().name() : null;
 
-        LocalDateTime inicio = desde.atStartOfDay();
-        LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
-
-        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
+        LocalDateTime inicio = rango.inicio();
+        LocalDateTime finExclusivo = rango.finExclusivo();
+        LocalDateTime inicioAnterior = rango.inicioAnteriorDt();
         LocalDateTime finAnteriorExclusivo = inicio;
 
         LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
@@ -54,10 +54,10 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
         var kpiActual = repository.obtenerKpis(inicio, finExclusivo, rutaId, claseCabina);
         var kpiAnterior = repository.obtenerKpis(inicioAnterior, finAnteriorExclusivo, rutaId, claseCabina);
 
-        BigDecimal otpActual = ceroSiNull(kpiActual != null ? kpiActual.getPuntualidadOtpPct() : null);
-        BigDecimal otpAnterior = ceroSiNull(kpiAnterior != null ? kpiAnterior.getPuntualidadOtpPct() : null);
-        BigDecimal ocupacionActual = ceroSiNull(kpiActual != null ? kpiActual.getOcupacionPct() : null);
-        BigDecimal ocupacionAnterior = ceroSiNull(kpiAnterior != null ? kpiAnterior.getOcupacionPct() : null);
+        BigDecimal otpActual = ceroEscala1SiNull(kpiActual != null ? kpiActual.getPuntualidadOtpPct() : null);
+        BigDecimal otpAnterior = ceroEscala1SiNull(kpiAnterior != null ? kpiAnterior.getPuntualidadOtpPct() : null);
+        BigDecimal ocupacionActual = ceroEscala1SiNull(kpiActual != null ? kpiActual.getOcupacionPct() : null);
+        BigDecimal ocupacionAnterior = ceroEscala1SiNull(kpiAnterior != null ? kpiAnterior.getOcupacionPct() : null);
         long vuelosActual = valor(kpiActual != null ? kpiActual.getVuelosOperados() : null);
         long vuelosAnterior = valor(kpiAnterior != null ? kpiAnterior.getVuelosOperados() : null);
         long pasajerosActual = valor(kpiActual != null ? kpiActual.getPasajerosTransportados() : null);
@@ -69,13 +69,9 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
 
         var kpis = new ReporteOperacionalResponse.Kpis(
                 otpActual,
-                tienePeriodoPrevio
-                        ? otpActual.subtract(otpAnterior).setScale(1, RoundingMode.HALF_UP)
-                        : null,
+                diferenciaPuntosPct(otpActual, otpAnterior, tienePeriodoPrevio),
                 ocupacionActual,
-                tienePeriodoPrevio
-                        ? ocupacionActual.subtract(ocupacionAnterior).setScale(1, RoundingMode.HALF_UP)
-                        : null,
+                diferenciaPuntosPct(ocupacionActual, ocupacionAnterior, tienePeriodoPrevio),
                 vuelosActual,
                 variacionPct(vuelosActual, vuelosAnterior),
                 pasajerosActual,
@@ -86,8 +82,8 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
         var evolucion = repository.obtenerEvolucionDiaria(inicio, finExclusivo, rutaId, claseCabina).stream()
                 .map(f -> new ReporteOperacionalResponse.EvolucionDiaria(
                         f.getFecha(),
-                        ceroSiNull(f.getPuntualidadOtpPct()),
-                        ceroSiNull(f.getRetrasoPromedioMin()),
+                        ceroEscala1SiNull(f.getPuntualidadOtpPct()),
+                        ceroEscala1SiNull(f.getRetrasoPromedioMin()),
                         valor(f.getVuelosOperados()),
                         valor(f.getPasajeros())))
                 .toList();
@@ -101,10 +97,10 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
                         f.getRutaIata(),
                         f.getOrigenDestino(),
                         valor(f.getVuelos()),
-                        ceroSiNull(f.getOcupacionPct()),
+                        ceroEscala1SiNull(f.getOcupacionPct()),
                         valor(f.getPasajeros()),
-                        ceroSiNull(f.getPuntualidadOtpPct()),
-                        ceroSiNull(f.getRetrasoPromedioMin())))
+                        ceroEscala1SiNull(f.getPuntualidadOtpPct()),
+                        ceroEscala1SiNull(f.getRetrasoPromedioMin())))
                 .toList();
 
         var motivos = repository.obtenerMotivosRetraso(inicio, finExclusivo, rutaId).stream()
@@ -193,31 +189,5 @@ public class ReporteOperacionalServiceImpl implements ReporteOperacionalService 
         }
         return new ReporteOperacionalResponse.ResumenEventosEstado(
                 manuales, sistema, manuales + sistema);
-    }
-
-    private BigDecimal variacionPct(long actual, long anterior) {
-        if (anterior <= 0L) {
-            return null;
-        }
-        return BigDecimal.valueOf(actual - anterior)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(anterior), 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal porcentaje(long parte, long total) {
-        if (total <= 0L) {
-            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
-        }
-        return BigDecimal.valueOf(parte)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(total), 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal ceroSiNull(BigDecimal valor) {
-        return valor != null ? valor : BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
-    }
-
-    private long valor(Long valor) {
-        return valor != null ? valor : 0L;
     }
 }

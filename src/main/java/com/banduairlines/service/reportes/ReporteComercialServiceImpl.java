@@ -2,16 +2,22 @@ package com.banduairlines.service.reportes;
 
 import com.banduairlines.dto.reportes.FiltroReporteComercialRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
-import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.repository.ReporteComercialRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import static com.banduairlines.service.reportes.MetricasReportesHelper.ceroSiNull;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.diferenciaPuntosPct;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.dividirRedondeado;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.porcentaje;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.porcentajeSobreMonto;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.valor;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.variacionPct;
 
 @Service
 public class ReporteComercialServiceImpl implements ReporteComercialService {
@@ -25,21 +31,17 @@ public class ReporteComercialServiceImpl implements ReporteComercialService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteComercialResponse obtener(FiltroReporteComercialRequest filtro) {
-        if (filtro == null || filtro.desde() == null || filtro.hasta() == null
-                || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
-        }
-
-        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        var rango = RangoFechasReportes.normalizar(
+                filtro != null ? filtro.desde() : null,
+                filtro != null ? filtro.hasta() : null);
         LocalDate desde = rango.desde();
         LocalDate hasta = rango.hasta();
         Long rutaId = filtro.rutaId();
         Long packTarifarioId = filtro.packTarifarioId();
 
-        LocalDateTime inicio = desde.atStartOfDay();
-        LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
-
-        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
+        LocalDateTime inicio = rango.inicio();
+        LocalDateTime finExclusivo = rango.finExclusivo();
+        LocalDateTime inicioAnterior = rango.inicioAnteriorDt();
         LocalDateTime finAnteriorExclusivo = inicio;
 
         LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
@@ -70,16 +72,14 @@ public class ReporteComercialServiceImpl implements ReporteComercialService {
                 ingresosActual,
                 variacionPct(ingresosActual, ingresosAnterior),
                 boletosActual,
-                variacionPct(BigDecimal.valueOf(boletosActual), BigDecimal.valueOf(boletosAnterior)),
+                variacionPct(boletosActual, boletosAnterior),
                 ticketActual,
                 variacionPct(ticketActual, ticketAnterior),
                 ingresosExtrasActual,
                 variacionPct(ingresosExtrasActual, ingresosExtrasAnterior),
                 pctExtrasSobreVentas,
                 ocupacionActual,
-                capacidadAnterior > 0L
-                        ? ocupacionActual.subtract(ocupacionAnterior).setScale(1, RoundingMode.HALF_UP)
-                        : null
+                diferenciaPuntosPct(ocupacionActual, ocupacionAnterior, capacidadAnterior > 0L)
         );
 
         var evolucion = repository.obtenerEvolucionDiaria(inicio, finExclusivo, rutaId, packTarifarioId).stream()
@@ -139,46 +139,5 @@ public class ReporteComercialServiceImpl implements ReporteComercialService {
                 ingresosPorExtras,
                 resumenExtras
         );
-    }
-
-    private BigDecimal variacionPct(BigDecimal actual, BigDecimal anterior) {
-        if (anterior == null || anterior.compareTo(BigDecimal.ZERO) <= 0) {
-            return null;
-        }
-        return actual.subtract(anterior)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(anterior, 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal porcentajeSobreMonto(BigDecimal parte, BigDecimal total) {
-        if (total == null || total.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
-        }
-        return parte.multiply(BigDecimal.valueOf(100))
-                .divide(total, 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal porcentaje(long parte, long total) {
-        if (total <= 0L) {
-            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
-        }
-        return BigDecimal.valueOf(parte)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(total), 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal dividirRedondeado(BigDecimal monto, long divisor, int escala) {
-        if (divisor <= 0L || monto == null) {
-            return BigDecimal.ZERO.setScale(escala, RoundingMode.HALF_UP);
-        }
-        return monto.divide(BigDecimal.valueOf(divisor), escala, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal ceroSiNull(BigDecimal valor) {
-        return valor != null ? valor : BigDecimal.ZERO;
-    }
-
-    private long valor(Long valor) {
-        return valor != null ? valor : 0L;
     }
 }

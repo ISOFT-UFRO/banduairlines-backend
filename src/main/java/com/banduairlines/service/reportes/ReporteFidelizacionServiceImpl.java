@@ -2,7 +2,6 @@ package com.banduairlines.service.reportes;
 
 import com.banduairlines.dto.reportes.FiltroReporteFidelizacionRequest;
 import com.banduairlines.dto.reportes.ReporteFidelizacionResponse;
-import com.banduairlines.exception.ReglaNegocioException;
 import com.banduairlines.model.enums.Nivel;
 import com.banduairlines.model.enums.TipoMovimiento;
 import com.banduairlines.repository.ReporteFidelizacionRepository;
@@ -11,13 +10,17 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+
+import static com.banduairlines.service.reportes.MetricasReportesHelper.ceroSiNull;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.porcentaje;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.valor;
+import static com.banduairlines.service.reportes.MetricasReportesHelper.variacionPct;
 
 @Service
 public class ReporteFidelizacionServiceImpl implements ReporteFidelizacionService {
@@ -31,21 +34,17 @@ public class ReporteFidelizacionServiceImpl implements ReporteFidelizacionServic
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteFidelizacionResponse obtener(FiltroReporteFidelizacionRequest filtro) {
-        if (filtro == null || filtro.desde() == null || filtro.hasta() == null
-                || !filtro.isPeriodoValido()) {
-            throw new ReglaNegocioException("La fecha desde no puede ser posterior a la fecha hasta");
-        }
-
-        var rango = RangoFechasReportes.normalizar(filtro.desde(), filtro.hasta());
+        var rango = RangoFechasReportes.normalizar(
+                filtro != null ? filtro.desde() : null,
+                filtro != null ? filtro.hasta() : null);
         LocalDate desde = rango.desde();
         LocalDate hasta = rango.hasta();
         String nivelSocio = filtro.nivelSocio() != null ? filtro.nivelSocio().name() : null;
         Long promocionId = filtro.promocionId();
 
-        LocalDateTime inicio = desde.atStartOfDay();
-        LocalDateTime finExclusivo = hasta.plusDays(1).atStartOfDay();
-
-        LocalDateTime inicioAnterior = rango.inicioAnterior().atStartOfDay();
+        LocalDateTime inicio = rango.inicio();
+        LocalDateTime finExclusivo = rango.finExclusivo();
+        LocalDateTime inicioAnterior = rango.inicioAnteriorDt();
         LocalDateTime finAnteriorExclusivo = inicio;
 
         LocalDate fechaMinimaDisponible = repository.obtenerFechaMinimaDisponible();
@@ -194,31 +193,5 @@ public class ReporteFidelizacionServiceImpl implements ReporteFidelizacionServic
                         TipoMovimiento.EXPIRACION.name(), "Expiración de Millas",
                         conteo.get(TipoMovimiento.EXPIRACION))
         );
-    }
-
-    private BigDecimal variacionPct(long actual, long anterior) {
-        if (anterior <= 0L) {
-            return null;
-        }
-        return BigDecimal.valueOf(actual - anterior)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(anterior), 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal porcentaje(long parte, long total) {
-        if (total <= 0L) {
-            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
-        }
-        return BigDecimal.valueOf(parte)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(total), 1, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal ceroSiNull(BigDecimal valor) {
-        return valor != null ? valor : BigDecimal.ZERO;
-    }
-
-    private long valor(Long valor) {
-        return valor != null ? valor : 0L;
     }
 }
