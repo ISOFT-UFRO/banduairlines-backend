@@ -7,7 +7,6 @@ import com.banduairlines.dto.reportes.FiltroReporteOperacionalRequest;
 import com.banduairlines.dto.reportes.ReporteComercialResponse;
 import com.banduairlines.dto.reportes.ReporteFidelizacionResponse;
 import com.banduairlines.dto.reportes.ReporteFinancieroResponse;
-import com.banduairlines.dto.reportes.ReporteGeneralResponse;
 import com.banduairlines.dto.reportes.ReporteOperacionalResponse;
 import com.banduairlines.dto.reportes.ReporteResumen3DiasResponse;
 import com.banduairlines.exception.GlobalExceptionHandler;
@@ -17,10 +16,8 @@ import com.banduairlines.model.enums.Nivel;
 import com.banduairlines.service.reportes.ReporteComercialService;
 import com.banduairlines.service.reportes.ReporteFidelizacionService;
 import com.banduairlines.service.reportes.ReporteFinancieroService;
-import com.banduairlines.service.reportes.ReporteGeneralService;
 import com.banduairlines.service.reportes.ReporteOperacionalService;
 import com.banduairlines.service.reportes.ReporteResumen3DiasService;
-import com.banduairlines.service.reportes.ReporteService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +31,6 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -45,12 +41,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ExtendWith(MockitoExtension.class)
 class ReporteControllerTest {
-
-    @Mock
-    private ReporteService reporteService;
-
-    @Mock
-    private ReporteGeneralService reporteGeneralService;
 
     @Mock
     private ReporteOperacionalService reporteOperacionalService;
@@ -77,8 +67,6 @@ class ReporteControllerTest {
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new ReporteController(
-                        reporteService,
-                        reporteGeneralService,
                         reporteOperacionalService,
                         reporteComercialService,
                         reporteFinancieroService,
@@ -92,45 +80,6 @@ class ReporteControllerTest {
     @AfterEach
     void cerrarValidador() {
         validador.close();
-    }
-
-    @Test
-    void obtenerGeneral_conFechasValidas_retorna200() throws Exception {
-        LocalDate desde = LocalDate.of(2026, 12, 1);
-        LocalDate hasta = LocalDate.of(2026, 12, 31);
-
-        ReporteGeneralResponse respuesta = new ReporteGeneralResponse(
-                new ReporteGeneralResponse.Kpis(
-                        new BigDecimal("100000"),
-                        2L,
-                        new BigDecimal("15000"),
-                        new BigDecimal("75.5"),
-                        new BigDecimal("90.0")),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                Map.of("ACTIVA", 3L, "MANTENIMIENTO", 0L, "RETIRADA", 0L));
-
-        when(reporteGeneralService.obtener(desde, hasta)).thenReturn(respuesta);
-
-        mockMvc.perform(get("/api/v1/admin/reportes/general")
-                        .param("desde", "2026-12-01")
-                        .param("hasta", "2026-12-31"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.kpis.ingresosTotales").value(100000))
-                .andExpect(jsonPath("$.kpis.boletosVendidos").value(2))
-                .andExpect(jsonPath("$.estadoFlota.ACTIVA").value(3));
-
-        verify(reporteGeneralService).obtener(desde, hasta);
-    }
-
-    @Test
-    void obtenerGeneral_sinFechas_retorna400() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/reportes/general"))
-                .andExpect(status().isBadRequest());
-
-        verifyNoInteractions(reporteGeneralService);
     }
 
     @Test
