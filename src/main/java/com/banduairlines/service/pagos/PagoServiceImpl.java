@@ -4,6 +4,7 @@ import com.banduairlines.dto.pagos.*;
 import com.banduairlines.exception.ConflictoException;
 import com.banduairlines.exception.RecursoNoEncontradoException;
 import com.banduairlines.exception.ReglaNegocioException;
+import com.banduairlines.exception.ServicioExternoException;
 import jakarta.validation.ConstraintViolationException;
 import com.banduairlines.model.Pago;
 import com.banduairlines.model.Reserva;
@@ -170,6 +171,11 @@ public class PagoServiceImpl implements PagoService {
                 flowUrlRetorno,
                 timeoutSeconds
         );
+
+        if (flowResponse == null || flowResponse.token() == null || flowResponse.token().isBlank()) {
+            throw new ServicioExternoException("Flow no devolvió un token de pago válido")
+                    .conCodigo("SERVICIO_EXTERNO");
+        }
 
         pagoGuardado.setFlowToken(flowResponse.token());
         pagoGuardado.setFlowOrder(flowResponse.flowOrder());
