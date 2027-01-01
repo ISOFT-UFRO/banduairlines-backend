@@ -3,7 +3,9 @@ package com.banduairlines.model;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import com.banduairlines.model.enums.EstadoPago;
 
@@ -56,6 +58,7 @@ public class Pago {
     @Column(name = "medio_pago", length = 50)
     private String medioPago; 
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "detalle_respuesta", columnDefinition = "json")
     private String detalleRespuesta; 
 
