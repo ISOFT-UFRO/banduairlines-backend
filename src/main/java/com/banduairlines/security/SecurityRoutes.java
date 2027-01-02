@@ -74,7 +74,6 @@ public final class SecurityRoutes {
         };
 
         public static final String[] PAGOS_API = {
-                        API + "/internas/**",
                         API + "/pagos/**",
         };
 }

@@ -81,8 +81,30 @@ public class FlowClientImpl implements FlowClient {
                     .uri("/payment/create")
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(formData)
-                    .retrieve()
-                    .body(FlowPaymentCreateResponse.class);
+                    .exchange((req, res) -> {
+                        int status = res.getStatusCode().value();
+                        String location = res.getHeaders().getFirst("Location");
+                        String responseBody = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
+
+                        if (status < 200 || status >= 300 || responseBody == null || responseBody.isBlank()) {
+                            log.error("Error al crear pago en Flow. Status: {}, Location: {}, Cuerpo: {}", status, location, responseBody);
+                            throw new ServicioExternoException("Flow respondió con error o cuerpo vacío (status " + status + ")")
+                                    .conCodigo("SERVICIO_EXTERNO");
+                        }
+
+                        FlowPaymentCreateResponse resp = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                                .readValue(responseBody, FlowPaymentCreateResponse.class);
+
+                        if (resp == null || resp.token() == null || resp.token().isBlank()) {
+                            log.error("Flow respondió OK pero el token de pago es nulo o vacío. Status: {}, Cuerpo: {}", status, responseBody);
+                            throw new ServicioExternoException("Flow no devolvió un token de pago válido")
+                                    .conCodigo("SERVICIO_EXTERNO");
+                        }
+
+                        return resp;
+                    });
+        } catch (ServicioExternoException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error al llamar a Flow payment/create para orden {}: {}", commerceOrder, e.getMessage(), e);
             throw new ServicioExternoException("Flow no respondió o rechazó la solicitud de pago", e)
@@ -182,7 +204,8 @@ public class FlowClientImpl implements FlowClient {
 
     public static String firmar(Map<String, String> params, String secretKey) {
         if (secretKey == null || secretKey.isBlank()) {
-            return "dummy-signature";
+            throw new ServicioExternoException("La secretKey de Flow no está configurada")
+                    .conCodigo("SERVICIO_EXTERNO");
         }
         List<String> keys = new ArrayList<>(params.keySet());
         Collections.sort(keys);
