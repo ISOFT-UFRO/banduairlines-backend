@@ -9,14 +9,15 @@ import org.springframework.stereotype.Component;
 
 //endpoint 13
 //Clave compartida entre módulos para las rutas /internas (cabecera X-Service-Key).
-//Si app.internal.service-key no está configurada, ninguna petición HTTP pasa.
+//Se lee de app.internal.service-key y, si no está, de bandu.internas.service-key, que es la que usa PAGOS para
+//enviarla: así basta configurar una sola. Si no está ninguna de las dos, ninguna petición HTTP pasa.
 
 @Component
 public class ClaveServicioInterna {
 
     private final String clave;
 
-    public ClaveServicioInterna(@Value("${app.internal.service-key:}") String clave) {
+    public ClaveServicioInterna(@Value("${app.internal.service-key:${bandu.internas.service-key:}}") String clave) {
         this.clave = clave;
     }
 

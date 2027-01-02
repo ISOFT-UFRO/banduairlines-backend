@@ -11,6 +11,7 @@ import com.banduairlines.exception.ConflictoException;
 import com.banduairlines.exception.RecursoNoEncontradoException;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.enums.EstadoReserva;
+import com.banduairlines.repository.CatalogoReservaRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.service.reserva.CalculadoraTotalReserva;
 import com.banduairlines.service.reserva.ReservaAcceso;
@@ -27,11 +28,14 @@ public class ReservaResultadoPagoServiceImpl implements ReservaResultadoPagoServ
 
     private final ReservaRepository reservaRepository;
     private final TransaccionesPagoProvisional transacciones;
+    private final CatalogoReservaRepository catalogoReservaRepository;
 
     public ReservaResultadoPagoServiceImpl(ReservaRepository reservaRepository,
-                                           TransaccionesPagoProvisional transacciones) {
+                                           TransaccionesPagoProvisional transacciones,
+                                           CatalogoReservaRepository catalogoReservaRepository) {
         this.reservaRepository = reservaRepository;
         this.transacciones = transacciones;
+        this.catalogoReservaRepository = catalogoReservaRepository;
     }
 
     @Override
@@ -70,6 +74,10 @@ public class ReservaResultadoPagoServiceImpl implements ReservaResultadoPagoServ
         }
         reserva.setEstado(EstadoReserva.CONFIRMADA);
         reservaRepository.save(reserva);
+        // El código promocional se gasta al confirmar la compra. Un aviso repetido de PAGOS no llega hasta aquí.
+        if (reserva.getPromocion() != null) {
+            catalogoReservaRepository.registrarUsoPromocion(reserva.getPromocion().getId());
+        }
         transacciones.registrar(reserva.getId(), request.transaccionId());
         return respuesta(reserva);
     }

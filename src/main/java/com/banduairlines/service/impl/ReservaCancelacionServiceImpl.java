@@ -14,6 +14,7 @@ import com.banduairlines.model.Boleto;
 import com.banduairlines.model.Reserva;
 import com.banduairlines.model.enums.EstadoReserva;
 import com.banduairlines.repository.BoletoRepository;
+import com.banduairlines.repository.CatalogoReservaRepository;
 import com.banduairlines.repository.ReservaRepository;
 import com.banduairlines.service.reserva.AsientosReserva;
 import com.banduairlines.service.reserva.CalculadoraTotalReserva;
@@ -29,13 +30,17 @@ public class ReservaCancelacionServiceImpl implements ReservaCancelacionService 
     private final ReservaAcceso reservaAcceso;
     private final ReservaRepository reservaRepository;
     private final BoletoRepository boletoRepository;
+    private final CatalogoReservaRepository catalogoReservaRepository;
     private final CalculadoraTotalReserva calculadora;
 
     public ReservaCancelacionServiceImpl(ReservaAcceso reservaAcceso, ReservaRepository reservaRepository,
-                                         BoletoRepository boletoRepository, CalculadoraTotalReserva calculadora) {
+                                         BoletoRepository boletoRepository,
+                                         CatalogoReservaRepository catalogoReservaRepository,
+                                         CalculadoraTotalReserva calculadora) {
         this.reservaAcceso = reservaAcceso;
         this.reservaRepository = reservaRepository;
         this.boletoRepository = boletoRepository;
+        this.catalogoReservaRepository = catalogoReservaRepository;
         this.calculadora = calculadora;
     }
 
@@ -45,6 +50,8 @@ public class ReservaCancelacionServiceImpl implements ReservaCancelacionService 
      */
     @Override
     public ReservaCanceladaResponse cancelar(Long reservaId, String compraToken) {
+        // Bloquea la fila antes de leer su estado: así no pisa un pago que se esté confirmando al mismo tiempo.
+        reservaRepository.findByIdForUpdate(reservaId);
         Reserva reserva = reservaAcceso.obtenerAutorizada(reservaId, compraToken);
         if (reserva.getEstado() == EstadoReserva.CONFIRMADA) {
             throw new ConflictoException("La reserva ya está confirmada; su cancelación se gestiona en Gestión del Viaje")
@@ -57,15 +64,25 @@ public class ReservaCancelacionServiceImpl implements ReservaCancelacionService 
         return new ReservaCanceladaResponse(reserva.getId(), reserva.getCodigoReserva(), reserva.getEstado());
     }
 
+    /**
+     * Cada reserva se bloquea y se vuelve a revisar antes de cancelarla: entre la búsqueda y la cancelación pudo
+     * confirmarse su pago o renovarse su plazo, y en ese caso no se toca.
+     */
     @Override
     @Scheduled(fixedDelayString = "${app.reserva.expiracion-intervalo-ms:60000}")
     public int cancelarExpiradas() {
-        List<Reserva> vencidas = reservaRepository.findByEstadoInAndExpiraEnBefore(ReservaAcceso.ABIERTAS, reservaAcceso.ahora());
-        vencidas.forEach(this::cancelarYLiberar);
-        if (!vencidas.isEmpty()) {
-            log.info("Se cancelaron {} reservas por vencimiento del bloqueo", vencidas.size());
+        int canceladas = 0;
+        for (Long id : catalogoReservaRepository.idsReservasVencidas(ReservaAcceso.ABIERTAS, reservaAcceso.ahora())) {
+            Reserva reserva = reservaRepository.findByIdForUpdate(id).orElse(null);
+            if (reserva != null && reservaAcceso.estaExpirada(reserva)) {
+                cancelarYLiberar(reserva);
+                canceladas++;
+            }
         }
-        return vencidas.size();
+        if (canceladas > 0) {
+            log.info("Se cancelaron {} reservas por vencimiento del bloqueo", canceladas);
+        }
+        return canceladas;
     }
 
     /**

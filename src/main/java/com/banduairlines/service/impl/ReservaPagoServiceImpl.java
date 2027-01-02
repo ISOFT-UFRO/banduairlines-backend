@@ -65,6 +65,8 @@ public class ReservaPagoServiceImpl implements ReservaPagoService {
     @Override
     @Transactional(noRollbackFor = ConflictoException.class)
     public PagoIniciadoResponse iniciarPago(Long reservaId, String compraToken, IniciarPagoRequest request) {
+        // Bloquea la fila antes de leer su estado: así no revive una reserva que se esté cancelando por vencimiento.
+        reservaRepository.findByIdForUpdate(reservaId);
         Reserva reserva = reservaAcceso.obtenerAutorizada(reservaId, compraToken);
         if (!ReservaAcceso.ABIERTAS.contains(reserva.getEstado())) {
             throw new ConflictoException("La reserva está " + reserva.getEstado() + " y no se puede pagar")
